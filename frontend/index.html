@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>DVS — Control Documental & Avance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; color-scheme: dark; }
+    .tab-active { border-bottom: 2px solid #ffffff; color: #ffffff; font-weight: 600; }
+    .tab-inactive { border-bottom: 2px solid transparent; color: #a1a1aa; }
+    .tab-inactive:hover { color: #f4f4f5; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 antialiased min-h-screen">
+
+  <!-- Barra Superior Corporativa -->
+  <header class="bg-zinc-900 border-b border-zinc-800 sticky top-0 z-30">
+    <div class="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 shrink-0">
+        <button type="button" onclick="goHome()" title="Volver a Pantalla de Inicio" class="w-9 h-9 bg-white text-zinc-950 font-bold text-xs flex items-center justify-center rounded tracking-wider hover:bg-zinc-200 transition">
+          DVS
+        </button>
+        <div>
+          <h1 id="project-title" class="text-base font-semibold text-white leading-tight">Central Termoeléctrica Plaza</h1>
+          <p id="project-subtitle" class="text-xs text-zinc-400">AR26002-CTPL · Control Documental & Avance</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button id="btn-back-home" type="button" onclick="goHome()" class="hidden text-xs font-semibold px-3.5 py-2 rounded-lg bg-white text-zinc-950 hover:bg-zinc-200 transition flex items-center gap-1.5">
+          <span>&larr;</span>
+          <span>Inicio</span>
+        </button>
+
+        <a href="/api/projects/1/export-excel" class="text-xs font-medium px-3.5 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 transition flex items-center gap-1.5">
+          Exportar Excel
+        </a>
+      </div>
+    </div>
+
+    <nav id="workspace-nav" class="hidden w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6 text-sm overflow-x-auto bg-zinc-950 border-t border-zinc-800">
+      <div class="flex gap-6">
+        <button onclick="switchTab('documents')" id="tab-documents" class="py-3 tab-active whitespace-nowrap">1. Matriz de Documentos</button>
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 tab-inactive whitespace-nowrap">2. Curva S por Hito & Resumen</button>
+        <button onclick="switchTab('rfis')" id="tab-rfis" class="py-3 tab-inactive whitespace-nowrap">3. Control de RFIs</button>
+      </div>
+      <span id="active-area-badge" class="hidden sm:inline-block text-xs font-bold uppercase px-3 py-1 rounded-md bg-zinc-800 text-white border border-zinc-700 tracking-wide">
+        REPORTE GENERAL
+      </span>
+    </nav>
+  </header>
+
+  <!-- PANTALLA DE INICIO (GRID 2x4 DARK UX) -->
+  <section id="view-home" class="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+      <div>
+        <h2 class="text-lg font-bold text-white tracking-tight">Selecciona tu Área o Módulo de Consulta</h2>
+        <p class="text-xs text-zinc-400">Acceso directo a entregables por disciplina, consultas técnicas (RFI) y revisión SCCP</p>
+      </div>
+      <span id="home-global-kpi" class="text-xs font-mono font-semibold text-emerald-300 bg-zinc-900 px-3 py-1.5 rounded-lg border border-zinc-800">
+        Cargando avance global...
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+      <button type="button" onclick="enterModule('CIVIL')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
+        <span class="text-2xl sm:text-3xl font-bold tracking-wider">CIVIL</span>
+        <span id="count-CIVIL" class="text-xs font-mono text-zinc-400 group-hover:text-zinc-200 mt-2">0 documentos</span>
+      </button>
+
+      <button type="button" onclick="enterModule('ELECTRICA_IC')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
+        <span class="text-2xl sm:text-3xl font-bold tracking-wider leading-tight">ELÉCTRICA / I&amp;C</span>
+        <span id="count-ELECTRICA_IC" class="text-xs font-mono text-zinc-400 group-hover:text-zinc-200 mt-2">0 documentos</span>
+      </button>
+
+      <button type="button" onclick="enterModule('MECANICA')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
+        <span class="text-2xl sm:text-3xl font-bold tracking-wider">MECÁNICA</span>
+        <span id="count-MECANICA" class="text-xs font-mono text-zinc-400 group-hover:text-zinc-200 mt-2">0 documentos</span>
+      </button>
+
+      <button type="button" onclick="enterModule('PROCESOS')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
+        <span class="text-2xl sm:text-3xl font-bold tracking-wider">PROCESOS</span>
+        <span id="count-PROCESOS" class="text-xs font-mono text-zinc-400 group-hover:text-zinc-200 mt-2">0 documentos</span>
+      </button>
+
+      <button type="button" onclick="enterModule('TUBERIA')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
+        <span class="text-2xl sm:text-3xl font-bold tracking-wider">TUBERÍA</span>
+        <span id="count-TUBERIA" class="text-xs font-mono text-zinc-400 group-hover:text-zinc-200 mt-2">0 documentos</span>
+      </button>
+
+      <button type="button" onclick="enterModule('RFIS')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
+        <span class="text-2xl sm:text-3xl font-bold tracking-wider">RFI&rsquo;s</span>
+        <span id="count-RFIS" class="text-xs font-mono text-zinc-400 group-hover:text-zinc-200 mt-2">0 registrados</span>
+      </button>
+
+      <button type="button" onclick="enterModule('INPUT_SCCP')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-emerald-700">
+        <span class="text-2xl sm:text-3xl font-bold tracking-wider">INPUT SCCP</span>
+        <span id="count-INPUT_SCCP" class="text-xs font-mono text-emerald-400 mt-2">0 documentos con comentarios</span>
+      </button>
+
+      <button type="button" onclick="enterModule('GENERAL')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
+        <span class="text-lg sm:text-xl font-bold tracking-wide leading-snug">REPORTE DE DOCUMENTOS<br/>GENERAL (TODAS LAS ÁREAS)</span>
+        <span id="count-GENERAL" class="text-xs font-mono text-zinc-400 group-hover:text-zinc-200 mt-2">0 entregables totales</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ESPACIO DE TRABAJO (TABLAS & CURVA S) -->
+  <main id="workspace-container" class="hidden w-full px-4 sm:px-6 lg:px-8 py-5">
+
+    <!-- VISTA 1: MATRIZ DE DOCUMENTOS CON FILTROS EXCEL -->
+    <section id="view-documents" class="space-y-4">
+      <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
+          <input id="filter-search" type="text" placeholder="Búsqueda rápida en cualquier campo..." oninput="applyExcelFilters()" class="w-full sm:w-96 px-3.5 py-2 text-xs bg-zinc-950 text-white border border-zinc-700 rounded-lg focus:outline-none focus:border-white" />
+
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 font-mono">RI: Rev A</span>
+            <span class="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 font-mono">RD: Rev B</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono">RC: Rev C–Z</span>
+            <span class="px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800 font-mono">APC: Rev 0+</span>
+            <span class="px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800 font-mono">EL: Eliminado</span>
+            <span class="px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-800 font-mono">CANCEL: Cancelado</span>
+          </div>
+        </div>
+
+        <button type="button" onclick="resetAllExcelFilters()" class="text-xs text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 px-3 py-2 rounded-lg border border-zinc-700 font-semibold transition">
+          Limpiar todos los filtros de columna
+        </button>
+      </div>
+
+      <!-- Tabla de Documentos -->
+      <div class="bg-zinc-900 rounded-xl border border-zinc-800 overflow-hidden shadow-xl">
+        <div class="px-5 py-3 border-b border-zinc-800 flex flex-wrap justify-between items-center gap-3 bg-zinc-900/90">
+          <span id="docs-counter" class="text-sm font-semibold text-white">Mostrando 0 documentos</span>
+
+          <div id="hidden-columns-bar" class="hidden flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-zinc-400 font-medium mr-1">Ocultas:</span>
+            <div id="hidden-columns-chips" class="flex flex-wrap items-center gap-1.5"></div>
+            <button type="button" onclick="showAllColumns()" class="ml-2 px-2.5 py-1 rounded-md bg-white text-zinc-950 font-semibold hover:bg-zinc-200 transition">
+              Restaurar todas
+            </button>
+          </div>
+
+          <span id="row-click-hint" class="hidden sm:inline text-xs text-zinc-400">Usa <strong class="text-zinc-200">▼</strong> en cada columna para filtrar como en Excel · Clic en fila para detalle</span>
+        </div>
+
+        <div class="overflow-x-auto max-h-[75vh] pb-44">
+          <table class="w-full text-left border-collapse text-[13px]">
+            <thead class="bg-zinc-950 text-zinc-300 uppercase text-xs font-bold sticky top-0 z-20 border-b border-zinc-800">
+              <tr id="table-headers-row"></tr>
+            </thead>
+            <tbody id="docs-tbody" class="divide-y divide-zinc-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 2: CURVA S DIARIA POR HITO & RESUMEN -->
+    <section id="view-dashboard" class="hidden space-y-6">
+      <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-bold text-white">Control de Avance y Curva S Diaria por Hito Contractual (Suma todas las OC del Hito)</h2>
+          <p class="text-xs text-zinc-400">Hito 1: Oct (31d) · Hito 2: Nov (30d) · Hito 3: Dic (31d) · Hito 4: Ene (31d) · Hito 5: Feb (28d)</p>
+        </div>
+        <div id="milestone-selector-buttons" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Avance Real del Hito</p>
+          <p id="kpi-main-pct" class="text-3xl font-bold text-emerald-400 mt-2">0.00%</p>
+          <p id="kpi-pos-subtitle" class="text-xs text-zinc-400 mt-1 truncate">OCs incluidas: -</p>
+        </div>
+        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Entregables del Hito</p>
+          <p id="kpi-total" class="text-3xl font-bold text-white mt-2">0</p>
+          <p id="kpi-completed-count" class="text-xs text-zinc-400 mt-1">0 al 100%</p>
+        </div>
+        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Emitidos Activos</p>
+          <p id="kpi-issued" class="text-3xl font-bold text-sky-400 mt-2">0</p>
+          <p class="text-xs text-zinc-400 mt-1">RI / RD / RC / APC</p>
+        </div>
+        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Sin Emitir</p>
+          <p id="kpi-pending" class="text-3xl font-bold text-zinc-300 mt-2">0</p>
+          <p class="text-xs text-zinc-400 mt-1">Pendientes de emisión</p>
+        </div>
+        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Eliminados / Cancelados</p>
+          <p id="kpi-el-cancel" class="text-3xl font-bold text-amber-400 mt-2">0 / 0</p>
+          <p class="text-xs text-zinc-400 mt-1">EL (100%) · CANCEL (100%)</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-zinc-900 p-6 rounded-xl border border-zinc-800">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-semibold text-white">Curva S — <span id="scurve-title-context">Hito Seleccionado</span></h2>
+              <p id="scurve-granularity-note" class="text-xs text-zinc-400">Evolución diaria del mes contractual (curva real trazada hasta la fecha actual)</p>
+            </div>
+            <span id="scurve-today-badge" class="text-[11px] font-mono px-2.5 py-1 rounded bg-zinc-950 border border-zinc-800 text-zinc-300">
+              Corte hoy: -
+            </span>
+          </div>
+          <div class="h-80">
+            <canvas id="sCurveChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-zinc-900 p-6 rounded-xl border border-zinc-800">
+          <h2 class="text-base font-semibold text-white mb-1">Avance Consolidado por Hito</h2>
+          <p class="text-xs text-zinc-400 mb-4">Haz clic en un hito para ver su Curva S diaria</p>
+          <div id="milestones-summary-list" class="space-y-3.5 max-h-80 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 3: CONTROL DE RFIs -->
+    <section id="view-rfis" class="hidden space-y-4">
+      <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold text-white">Registro de Consultas Técnicas (RFIs)</h2>
+          <p class="text-xs text-zinc-400">Seguimiento de aclaraciones con SCCP, tiempos de respuesta e impacto en ingeniería</p>
+        </div>
+        <select id="filter-rfi-status" onchange="renderRFIs()" class="px-3.5 py-2 text-sm bg-zinc-950 text-white border border-zinc-700 rounded-lg">
+          <option value="">Todos los Estados</option>
+          <option value="ABIERTO">ABIERTO</option>
+          <option value="EN_REVISION">EN REVISIÓN</option>
+          <option value="CERRADO">CERRADO</option>
+        </select>
+      </div>
+
+      <div class="bg-zinc-900 rounded-xl border border-zinc-800 overflow-hidden shadow-xl">
+        <div class="overflow-x-auto max-h-[75vh]">
+          <table class="w-full text-left border-collapse text-[13px]">
+            <thead class="bg-zinc-950 text-zinc-300 uppercase text-xs font-bold sticky top-0 z-10 border-b border-zinc-800">
+              <tr>
+                <th class="py-3.5 px-4">N° RFI</th>
+                <th class="py-3.5 px-4">Asunto</th>
+                <th class="py-3.5 px-4">Disciplina</th>
+                <th class="py-3.5 px-4">Documento Asociado</th>
+                <th class="py-3.5 px-4">Emisión</th>
+                <th class="py-3.5 px-4 text-center">Días sin Respuesta SCCP</th>
+                <th class="py-3.5 px-4">Estado</th>
+                <th class="py-3.5 px-4">Impacto</th>
+              </tr>
+            </thead>
+            <tbody id="rfis-tbody" class="divide-y divide-zinc-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PANEL LATERAL: DETALLE DE DOCUMENTO -->
+  <div id="doc-drawer" class="fixed inset-0 bg-black/70 z-40 hidden justify-end">
+    <div class="bg-zinc-900 w-full max-w-xl h-full overflow-y-auto p-6 shadow-2xl border-l border-zinc-800 flex flex-col justify-between">
+      <div class="space-y-5">
+        <div class="flex items-start justify-between border-b border-zinc-800 pb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="drawer-area" class="text-[11px] font-bold uppercase px-2 py-0.5 bg-zinc-800 text-zinc-200 rounded border border-zinc-700">ÁREA</span>
+              <span id="drawer-group" class="text-[11px] font-bold uppercase px-2 py-0.5 bg-emerald-950 text-emerald-300 rounded border border-emerald-800">GRUPO</span>
+            </div>
+            <h3 id="drawer-code" class="text-base font-bold text-white mt-1.5 font-mono">CÓDIGO</h3>
+            <p id="drawer-desc" class="text-xs text-zinc-400 mt-1">Descripción</p>
+          </div>
+          <button onclick="closeDrawer()" class="text-zinc-400 hover:text-white text-xl font-bold px-2">&times;</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 bg-zinc-950 p-3.5 rounded-lg border border-zinc-800 text-xs">
+          <div><span class="text-zinc-500 block">Hito / OC (PO)</span><strong id="drawer-hito" class="text-zinc-200">-</strong></div>
+          <div><span class="text-zinc-500 block">Fecha Estimada</span><strong id="drawer-planned" class="text-zinc-200">-</strong></div>
+          <div><span class="text-zinc-500 block">Revisión Actual</span><strong id="drawer-rev" class="text-zinc-200">-</strong></div>
+          <div><span class="text-zinc-500 block">Transmittal</span><strong id="drawer-tr" class="text-zinc-200 font-mono">-</strong></div>
+          <div class="col-span-2"><span class="text-zinc-500 block">Avance Reconocido</span><strong id="drawer-pct" class="text-emerald-400">-</strong></div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-semibold uppercase text-sky-400 mb-1.5">Comentarios de SCCP</h4>
+          <pre id="drawer-sccp-view" class="text-xs bg-sky-950/30 p-3.5 rounded-lg border border-sky-900/60 whitespace-pre-wrap font-sans text-zinc-200 leading-relaxed">Sin comentarios de SCCP</pre>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-semibold uppercase text-zinc-400 mb-1.5">Notas / Bitácora General</h4>
+          <pre id="drawer-status" class="text-xs bg-zinc-950 p-3.5 rounded-lg border border-zinc-800 whitespace-pre-wrap font-sans text-zinc-300 leading-relaxed">Sin notas</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PROJECT_ID = 1;
+    let dashboardCache = null;
+    let allDocumentsCache = [];
+    let allRfisCache = [];
+    let sCurveChartInstance = null;
+
+    let activeModule = "HOME";
+    let selectedMilestoneKey = "HITO 3";
+
+    const MILESTONE_CALENDAR = {
+      "HITO 1": { year: 2026, month: 10, label: "Hito 1 (Octubre)" },
+      "HITO 2": { year: 2026, month: 11, label: "Hito 2 (Noviembre)" },
+      "HITO 3": { year: 2026, month: 12, label: "Hito 3 (Diciembre)" },
+      "HITO 4": { year: 2027, month: 1,  label: "Hito 4 (Enero)" },
+      "HITO 5": { year: 2027, month: 2,  label: "Hito 5 (Febrero)" },
+    };
+
+    const MODULE_TITLES = {
+      CIVIL: "ÁREA: CIVIL",
+      ELECTRICA_IC: "ÁREA: ELÉCTRICA / I&C",
+      MECANICA: "ÁREA: MECÁNICA",
+      PROCESOS: "ÁREA: PROCESOS",
+      TUBERIA: "ÁREA: TUBERÍA",
+      RFIS: "CONTROL DE RFI's",
+      INPUT_SCCP: "INPUT SCCP (CON COMENTARIOS)",
+      GENERAL: "REPORTE GENERAL (TODAS LAS ÁREAS)"
+    };
+
+    const AREA_REPORT_COLUMNS = new Set([
+      "doc_code",
+      "description",
+      "planned",
+      "rev_group",
+      "rev",
+      "issue_date",
+      "transmittal",
+      "comments",
+      "sccp"
+    ]);
+
+    const TABLE_COLUMNS = [
+      { key: "area", label: "Área", align: "left", getVal: d => d.area || "GENERAL" },
+      { key: "doc_code", label: "Código", align: "left", getVal: d => d.doc_code || "" },
+      { key: "description", label: "Descripción", align: "left", getVal: d => d.description || "" },
+      { key: "milestone", label: "Hito / OC", align: "left", getVal: d => d._milestoneLabel },
+      { key: "planned", label: "Fecha Estimada", align: "left", getVal: d => d.planned_date || "Sin fecha" },
+      { key: "rev_group", label: "Grupo", align: "center", getVal: d => d.rev_group || "SIN EMITIR" },
+      { key: "rev", label: "Revisión", align: "center", getVal: d => d.current_rev || "SIN EMITIR" },
+      { key: "issue_date", label: "Fecha de Emisión", align: "left", getVal: d => d.current_rev_date || "Sin emitir" },
+      { key: "transmittal", label: "Transmittal", align: "left", getVal: d => d.current_transmittal || "Sin emitir" },
+      { key: "comments", label: "Notas", align: "left", getVal: d => (d.current_status || "").trim() || "(Vacío)" },
+      { key: "sccp", label: "Comentarios de SCCP ?", align: "center", getVal: d => d._sccpCellVal },
+      { key: "progress", label: "% Avance", align: "right", getVal: d => `${d.progress_pct}%` }
+    ];
+
+    let visibleColumns = new Set(
+      JSON.parse(localStorage.getItem("dvs_visible_columns_v4") || "null") || TABLE_COLUMNS.map(c => c.key)
+    );
+
+    const colExcelFilters = {};
+    TABLE_COLUMNS.forEach(c => { colExcelFilters[c.key] = null; });
+
+    function normalizeText(str) {
+      return (str || "").toString().trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function computeDaysBetween(startIso, endIso) {
+      if (!startIso) return 0;
+      const start = new Date(`${startIso}T00:00:00`);
+      const end = new Date(`${(endIso || getTodayISO())}T00:00:00`);
+      const diff = Math.floor((end - start) / (1000 * 60 * 60 * 24));
+      return Math.max(diff, 0);
+    }
+
+    function isAreaReportMode() {
+      return activeModule !== "GENERAL" && activeModule !== "HOME" && activeModule !== "RFIS";
+    }
+
+    function matchesModuleScope(doc, moduleKey) {
+      if (!moduleKey || moduleKey === "HOME" || moduleKey === "GENERAL" || moduleKey === "RFIS") return true;
+      if (moduleKey === "INPUT_SCCP") {
+        return Boolean(doc.sccp_comments && doc.sccp_comments.trim());
+      }
+      const a = normalizeText(doc.area);
+      if (moduleKey === "CIVIL") return a.includes("CIVIL") || a.includes("ESTRUCTUR");
+      if (moduleKey === "ELECTRICA_IC") {
+        return a.includes("ELECTRIC") || a === "I&C" || a.includes("INSTRUMENT");
+      }
+      if (moduleKey === "MECANICA") return a.includes("MECANIC");
+      if (moduleKey === "PROCESOS") return a.includes("PROCESO");
+      if (moduleKey === "TUBERIA") return a.includes("TUBERIA") || a.includes("PIPING");
+      return true;
+    }
+
+    function extractSccpTransmittal(sccpText) {
+      if (!sccpText || !sccpText.trim()) return null;
+      const clean = sccpText.trim();
+      const trMatch = clean.match(/(?:TR-)?[A-Z0-9]+-[A-Z0-9]+-TR-[0-9A-Z-]+|TR-[0-9A-Z-]+/i);
+      if (trMatch) return trMatch[0].toUpperCase();
+      return clean;
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      buildTableHeaders();
+      await Promise.all([loadDashboard(), fetchAllDocuments(), loadRFIs()]);
+      updateHomeCounters();
+
+      const params = new URLSearchParams(window.location.search);
+      const urlMod = params.get("modulo");
+      if (urlMod && MODULE_TITLES[urlMod.toUpperCase()]) {
+        enterModule(urlMod.toUpperCase());
+      }
+
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".excel-col-filter")) {
+          closeAllExcelDropdowns();
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeDrawer();
+          closeAllExcelDropdowns();
+        }
+      });
+    });
+
+    function buildTableHeaders() {
+      const tr = document.getElementById("table-headers-row");
+      tr.innerHTML = TABLE_COLUMNS.map(col => {
+        const alignCls = col.align === "center" ? "text-center" : col.align === "right" ? "text-right" : "text-left";
+        const dropAlign = (col.key === "sccp" || col.key === "progress" || col.key === "comments") ? "right-0" : "left-0";
+        return `
+          <th data-col="${col.key}" class="py-3 px-3 whitespace-nowrap ${alignCls} relative excel-col-filter">
+            <div class="inline-flex items-center gap-1.5">
+              <span>${col.label}</span>
+              <button type="button" id="fbtn-${col.key}" onclick="toggleExcelDropdown('${col.key}', event)" title="Filtrar ${col.label}" class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-[10px] leading-none transition">
+                ▼
+              </button>
+              <button type="button" onclick="hideColumn('${col.key}')" title="Ocultar columna ${col.label}" class="w-4 h-4 rounded-full bg-zinc-800 text-zinc-400 hover:bg-rose-600 hover:text-white flex items-center justify-center text-[11px] leading-none transition">
+                &times;
+              </button>
+            </div>
+
+            <div id="fdrop-${col.key}" onclick="event.stopPropagation()" class="hidden absolute ${dropAlign} mt-2 w-64 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl z-40 p-2.5 text-left font-normal normal-case space-y-2">
+              <input type="text" id="fsearch-${col.key}" placeholder="Buscar en ${col.label}..." oninput="renderExcelFilterOptions('${col.key}')" class="w-full px-2.5 py-1.5 text-xs bg-zinc-950 text-white border border-zinc-700 rounded-md focus:outline-none focus:border-white" />
+              <label class="flex items-center gap-2 px-1.5 py-1 text-xs font-semibold text-zinc-200 border-b border-zinc-800 cursor-pointer">
+                <input type="checkbox" id="fall-${col.key}" checked onchange="toggleSelectAllCol('${col.key}', this.checked)" class="rounded bg-zinc-950 border-zinc-700 text-emerald-500" />
+                <span>(Seleccionar todo)</span>
+              </label>
+              <div id="fopts-${col.key}" class="max-h-52 overflow-y-auto space-y-1 text-xs"></div>
+              <div class="pt-1.5 border-t border-zinc-800 flex justify-between items-center text-[11px]">
+                <button type="button" onclick="clearSingleColFilter('${col.key}')" class="text-zinc-400 hover:text-white underline">Quitar filtro</button>
+                <button type="button" onclick="closeAllExcelDropdowns()" class="px-2.5 py-1 bg-white text-zinc-950 font-semibold rounded">Aceptar</button>
+              </div>
+            </div>
+          </th>
+        `;
+      }).join("");
+    }
+
+    function getAvailableValuesForColumn(targetKey) {
+      const scopedDocs = getScopedDocuments();
+      const search = document.getElementById("filter-search").value.trim().toLowerCase();
+
+      const subset = scopedDocs.filter(d => {
+        if (search) {
+          const hay = `${d.doc_code} ${d.description} ${d.rev_group} ${d.current_rev} ${d.current_transmittal || ""} ${d.current_status || ""} ${d.sccp_comments || ""}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        for (const col of TABLE_COLUMNS) {
+          if (col.key === targetKey) continue;
+          const allowedSet = colExcelFilters[col.key];
+          if (allowedSet !== null && !allowedSet.has(col.getVal(d))) {
+            return false;
+          }
+        }
+        return true;
+      });
+
+      const colObj = TABLE_COLUMNS.find(c => c.key === targetKey);
+      return [...new Set(subset.map(d => colObj.getVal(d)))].sort((a, b) => a.localeCompare(b, "es"));
+    }
+
+    function toggleExcelDropdown(key, event) {
+      event.stopPropagation();
+      const drop = document.getElementById(`fdrop-${key}`);
+      const wasHidden = drop.classList.contains("hidden");
+      closeAllExcelDropdowns();
+      if (wasHidden) {
+        document.getElementById(`fsearch-${key}`).value = "";
+        renderExcelFilterOptions(key);
+        drop.classList.remove("hidden");
+        document.getElementById(`fsearch-${key}`).focus();
+      }
+    }
+
+    function closeAllExcelDropdowns() {
+      TABLE_COLUMNS.forEach(c => {
+        const el = document.getElementById(`fdrop-${c.key}`);
+        if (el) el.classList.add("hidden");
+      });
+    }
+
+    function renderExcelFilterOptions(key) {
+      const vals = getAvailableValuesForColumn(key);
+      const q = document.getElementById(`fsearch-${key}`).value.trim().toLowerCase();
+      const filteredVals = vals.filter(v => v.toLowerCase().includes(q));
+      const activeSet = colExcelFilters[key];
+
+      const optsContainer = document.getElementById(`fopts-${key}`);
+      optsContainer.innerHTML = filteredVals.map(val => {
+        const isChecked = activeSet === null || activeSet.has(val);
+        const safeVal = val.replace(/"/g, "&quot;");
+        return `
+          <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-zinc-800 cursor-pointer">
+            <input type="checkbox" value="${safeVal}" ${isChecked ? "checked" : ""} onchange="onColCheckboxToggle('${key}', this.value, this.checked)" class="rounded bg-zinc-950 border-zinc-700 text-emerald-500" />
+            <span class="truncate text-zinc-200" title="${safeVal}">${val}</span>
+          </label>
+        `;
+      }).join("");
+
+      const allChecked = activeSet === null || vals.every(v => activeSet.has(v));
+      document.getElementById(`fall-${key}`).checked = allChecked;
+    }
+
+    function toggleSelectAllCol(key, checked) {
+      colExcelFilters[key] = checked ? null : new Set();
+      renderExcelFilterOptions(key);
+      updateColFilterIndicator(key);
+      applyExcelFilters();
+    }
+
+    function onColCheckboxToggle(key, value, checked) {
+      const vals = getAvailableValuesForColumn(key);
+      if (colExcelFilters[key] === null) {
+        colExcelFilters[key] = new Set(vals);
+      }
+      if (checked) {
+        colExcelFilters[key].add(value);
+      } else {
+        colExcelFilters[key].delete(value);
+      }
+      if (vals.every(v => colExcelFilters[key].has(v))) {
+        colExcelFilters[key] = null;
+      }
+      document.getElementById(`fall-${key}`).checked = colExcelFilters[key] === null;
+      updateColFilterIndicator(key);
+      applyExcelFilters();
+    }
+
+    function clearSingleColFilter(key) {
+      colExcelFilters[key] = null;
+      renderExcelFilterOptions(key);
+      updateColFilterIndicator(key);
+      applyExcelFilters();
+    }
+
+    function updateColFilterIndicator(key) {
+      const btn = document.getElementById(`fbtn-${key}`);
+      if (!btn) return;
+      if (colExcelFilters[key] !== null) {
+        btn.className = "px-1.5 py-0.5 rounded bg-emerald-500 text-zinc-950 font-bold text-[10px] leading-none transition";
+      } else {
+        btn.className = "px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700 text-[10px] leading-none transition";
+      }
+    }
+
+    function resetAllExcelFilters() {
+      document.getElementById("filter-search").value = "";
+      TABLE_COLUMNS.forEach(c => {
+        colExcelFilters[c.key] = null;
+        updateColFilterIndicator(c.key);
+      });
+      applyExcelFilters();
+    }
+
+    function updateHomeCounters() {
+      const counts = {
+        CIVIL: allDocumentsCache.filter(d => matchesModuleScope(d, "CIVIL")).length,
+        ELECTRICA_IC: allDocumentsCache.filter(d => matchesModuleScope(d, "ELECTRICA_IC")).length,
+        MECANICA: allDocumentsCache.filter(d => matchesModuleScope(d, "MECANICA")).length,
+        PROCESOS: allDocumentsCache.filter(d => matchesModuleScope(d, "PROCESOS")).length,
+        TUBERIA: allDocumentsCache.filter(d => matchesModuleScope(d, "TUBERIA")).length,
+        INPUT_SCCP: allDocumentsCache.filter(d => matchesModuleScope(d, "INPUT_SCCP")).length,
+        GENERAL: allDocumentsCache.length,
+        RFIS: allRfisCache.length,
+      };
+
+      document.getElementById("count-CIVIL").textContent = `${counts.CIVIL} documentos`;
+      document.getElementById("count-ELECTRICA_IC").textContent = `${counts.ELECTRICA_IC} documentos`;
+      document.getElementById("count-MECANICA").textContent = `${counts.MECANICA} documentos`;
+      document.getElementById("count-PROCESOS").textContent = `${counts.PROCESOS} documentos`;
+      document.getElementById("count-TUBERIA").textContent = `${counts.TUBERIA} documentos`;
+      document.getElementById("count-RFIS").textContent = `${counts.RFIS} consultas registradas`;
+      document.getElementById("count-INPUT_SCCP").textContent = `${counts.INPUT_SCCP} con comentarios SCCP`;
+      document.getElementById("count-GENERAL").textContent = `${counts.GENERAL} entregables totales`;
+
+      if (dashboardCache) {
+        const k = dashboardCache.kpis;
+        document.getElementById("home-global-kpi").textContent =
+          `Avance Global Proyecto: ${k.overall_pct}% · ${k.issued_documents}/${k.total_documents} emitidos`;
+      }
+    }
+
+    function goHome() {
+      activeModule = "HOME";
+      const url = new URL(window.location);
+      url.searchParams.delete("modulo");
+      window.history.replaceState({}, "", url);
+
+      document.getElementById("view-home").classList.remove("hidden");
+      document.getElementById("workspace-container").classList.add("hidden");
+      document.getElementById("workspace-nav").classList.add("hidden");
+      document.getElementById("btn-back-home").classList.add("hidden");
+      updateHomeCounters();
+    }
+
+    function enterModule(moduleKey) {
+      activeModule = moduleKey;
+
+      const url = new URL(window.location);
+      url.searchParams.set("modulo", moduleKey);
+      window.history.replaceState({}, "", url);
+
+      document.getElementById("view-home").classList.add("hidden");
+      document.getElementById("workspace-container").classList.remove("hidden");
+      document.getElementById("workspace-nav").classList.remove("hidden");
+      document.getElementById("btn-back-home").classList.remove("hidden");
+
+      document.getElementById("active-area-badge").textContent = MODULE_TITLES[moduleKey] || moduleKey;
+
+      resetAllExcelFilters();
+      if (dashboardCache) renderDashboard(dashboardCache);
+      renderRFIs();
+
+      if (moduleKey === "RFIS") {
+        switchTab("rfis");
+      } else {
+        switchTab("documents");
+      }
+    }
+
+    function hideColumn(key) {
+      visibleColumns.delete(key);
+      localStorage.setItem("dvs_visible_columns_v4", JSON.stringify([...visibleColumns]));
+      applyColumnVisibility();
+    }
+
+    function restoreColumn(key) {
+      visibleColumns.add(key);
+      localStorage.setItem("dvs_visible_columns_v4", JSON.stringify([...visibleColumns]));
+      applyColumnVisibility();
+    }
+
+    function showAllColumns() {
+      visibleColumns = new Set(TABLE_COLUMNS.map(c => c.key));
+      localStorage.setItem("dvs_visible_columns_v4", JSON.stringify([...visibleColumns]));
+      applyColumnVisibility();
+    }
+
+    function applyColumnVisibility() {
+      const areaMode = isAreaReportMode();
+
+      document.querySelectorAll("[data-col]").forEach(el => {
+        const key = el.getAttribute("data-col");
+        const allowedInMode = areaMode ? AREA_REPORT_COLUMNS.has(key) : true;
+        const isVisible = allowedInMode && visibleColumns.has(key);
+        el.classList.toggle("hidden", !isVisible);
+      });
+
+      const hiddenCols = TABLE_COLUMNS.filter(c => {
+        if (areaMode && !AREA_REPORT_COLUMNS.has(c.key)) return false;
+        return !visibleColumns.has(c.key);
+      });
+
+      const bar = document.getElementById("hidden-columns-bar");
+      const chips = document.getElementById("hidden-columns-chips");
+      const hint = document.getElementById("row-click-hint");
+
+      if (hiddenCols.length > 0) {
+        bar.classList.remove("hidden");
+        bar.classList.add("flex");
+        hint.classList.add("hidden");
+        chips.innerHTML = hiddenCols.map(c => `
+          <button type="button" onclick="restoreColumn('${c.key}')" title="Volver a mostrar ${c.label}" class="px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-200 hover:bg-emerald-600 hover:text-white font-medium transition flex items-center gap-1 border border-zinc-700">
+            <span>+</span>
+            <span>${c.label}</span>
+          </button>
+        `).join("");
+      } else {
+        bar.classList.add("hidden");
+        bar.classList.remove("flex");
+        hint.classList.remove("hidden");
+      }
+    }
+
+    function switchTab(tab) {
+      ["documents", "dashboard", "rfis"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (btn) {
+          btn.className = t === tab ? "py-3 tab-active whitespace-nowrap" : "py-3 tab-inactive whitespace-nowrap";
+        }
+      });
+      if (tab === "dashboard" && dashboardCache) {
+        renderDashboard(dashboardCache);
+      }
+    }
+
+    function buildSCurveSeries(scopedDocs, milestoneKey) {
+      const totalDocs = scopedDocs.length;
+      const todayStr = getTodayISO();
+
+      if (totalDocs === 0) {
+        return { labels: [], planned: [], actual: [], granularityText: "Sin entregables en este filtro" };
+      }
+
+      if (milestoneKey !== "ALL" && MILESTONE_CALENDAR[milestoneKey]) {
+        const { year, month } = MILESTONE_CALENDAR[milestoneKey];
+        const daysInMonth = new Date(year, month, 0).getDate();
+        const mm = String(month).padStart(2, "0");
+
+        const labels = [];
+        const planned = [];
+        const actual = [];
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dd = String(day).padStart(2, "0");
+          const isoDate = `${year}-${mm}-${dd}`;
+          labels.push(`${dd}/${mm}`);
+
+          const plannedCount = scopedDocs.filter(d => d.planned_date && d.planned_date <= isoDate).length;
+          planned.push(Number(((plannedCount / totalDocs) * 100).toFixed(2)));
+
+          if (isoDate > todayStr) {
+            actual.push(null);
+          } else {
+            let sumPct = 0;
+            scopedDocs.forEach(d => {
+              if (d.rev_group === "CANCEL") {
+                if (!d.planned_date || d.planned_date <= isoDate) sumPct += 100;
+                return;
+              }
+              if (d.is_issued && d.current_rev_date && d.current_rev_date <= isoDate) {
+                sumPct += Number(d.progress_pct || 0);
+              }
+            });
+            actual.push(Number((sumPct / totalDocs).toFixed(2)));
+          }
+        }
+
+        return {
+          labels,
+          planned,
+          actual,
+          granularityText: `Desglose diario completo (${daysInMonth} días de ${MILESTONE_CALENDAR[milestoneKey].label}) · Curva real cortada al ${todayStr}`
+        };
+      }
+
+      const startDt = new Date(2026, 9, 1);
+      const endDt = new Date(2027, 1, 28);
+      const labels = [];
+      const planned = [];
+      const actual = [];
+
+      let cursor = new Date(startDt);
+      while (cursor <= endDt) {
+        const y = cursor.getFullYear();
+        const m = String(cursor.getMonth() + 1).padStart(2, "0");
+        const d = String(cursor.getDate()).padStart(2, "0");
+        const isoDate = `${y}-${m}-${d}`;
+        labels.push(`${d}/${m}`);
+
+        const plannedCount = scopedDocs.filter(doc => doc.planned_date && doc.planned_date <= isoDate).length;
+        planned.push(Number(((plannedCount / totalDocs) * 100).toFixed(2)));
+
+        if (isoDate > todayStr) {
+          actual.push(null);
+        } else {
+          let sumPct = 0;
+          scopedDocs.forEach(doc => {
+            if (doc.rev_group === "CANCEL") {
+              if (!doc.planned_date || doc.planned_date <= isoDate) sumPct += 100;
+              return;
+            }
+            if (doc.is_issued && doc.current_rev_date && doc.current_rev_date <= isoDate) {
+              sumPct += Number(doc.progress_pct || 0);
+            }
+          });
+          actual.push(Number((sumPct / totalDocs).toFixed(2)));
+        }
+
+        cursor.setDate(cursor.getDate() + 7);
+      }
+
+      return {
+        labels,
+        planned,
+        actual,
+        granularityText: `Vista consolidada semanal (Oct 2026 – Feb 2027) · Curva real cortada al ${todayStr}`
+      };
+    }
+
+    async function loadDashboard() {
+      const res = await fetch(`/api/projects/${PROJECT_ID}/dashboard`);
+      dashboardCache = await res.json();
+      if (dashboardCache.default_milestone_key) {
+        selectedMilestoneKey = dashboardCache.default_milestone_key;
+      }
+      updateHomeCounters();
+      renderDashboard(dashboardCache);
+    }
+
+    function selectDashboardMilestone(hKey) {
+      selectedMilestoneKey = hKey;
+      if (dashboardCache) renderDashboard(dashboardCache);
+    }
+
+    function renderDashboard(data) {
+      const milestonesList = data.milestones_grouped || [];
+      document.getElementById("scurve-today-badge").textContent = `Corte hoy: ${getTodayISO()}`;
+
+      const selectorEl = document.getElementById("milestone-selector-buttons");
+      const allBtnActive = selectedMilestoneKey === "ALL";
+      selectorEl.innerHTML = milestonesList.map(m => {
+        const isAct = m.milestone_key === selectedMilestoneKey;
+        const cls = isAct
+          ? "bg-white text-zinc-950 font-bold shadow"
+          : "bg-zinc-950 text-zinc-300 hover:bg-zinc-800 border border-zinc-700 font-medium";
+        return `
+          <button type="button" onclick="selectDashboardMilestone('${m.milestone_key}')" class="px-3 py-1.5 rounded-lg text-xs transition ${cls}">
+            ${m.milestone_name}
+          </button>
+        `;
+      }).join("") + `
+        <button type="button" onclick="selectDashboardMilestone('ALL')" class="px-3 py-1.5 rounded-lg text-xs transition ${allBtnActive ? 'bg-white text-zinc-950 font-bold shadow' : 'bg-zinc-950 text-zinc-300 hover:bg-zinc-800 border border-zinc-700 font-medium'}">
+          Todos los Hitos
+        </button>
+      `;
+
+      const isGlobalArea = ["HOME", "GENERAL", "RFIS"].includes(activeModule);
+      const areaDocs = isGlobalArea
+        ? allDocumentsCache
+        : allDocumentsCache.filter(d => matchesModuleScope(d, activeModule));
+
+      const scopedDocs = selectedMilestoneKey === "ALL"
+        ? areaDocs
+        : areaDocs.filter(d => d.milestone_key === selectedMilestoneKey);
+
+      const totalDocs = scopedDocs.length;
+      const eliminatedDocs = scopedDocs.filter(d => d.rev_group === "EL").length;
+      const cancelledDocs = scopedDocs.filter(d => d.rev_group === "CANCEL").length;
+      const pendingDocs = scopedDocs.filter(d => d.rev_group === "SIN EMITIR").length;
+      const issuedDocs = totalDocs - pendingDocs - cancelledDocs;
+      const completed100 = scopedDocs.filter(d => Number(d.progress_pct || 0) >= 100).length;
+      const avgPct = totalDocs
+        ? (scopedDocs.reduce((acc, d) => acc + Number(d.progress_pct || 0), 0) / totalDocs).toFixed(2)
+        : "0.00";
+
+      const posInSelection = [...new Set(scopedDocs.map(d => d.po_number).filter(Boolean))];
+
+      document.getElementById("kpi-main-pct").textContent = `${avgPct}%`;
+      document.getElementById("kpi-pos-subtitle").textContent = posInSelection.length
+        ? `OCs incluidas: ${posInSelection.join(", ")}`
+        : "Sin órdenes de compra asociadas en este filtro";
+      document.getElementById("kpi-total").textContent = totalDocs.toLocaleString();
+      document.getElementById("kpi-completed-count").textContent = `${completed100} entregables al 100%`;
+      document.getElementById("kpi-issued").textContent = issuedDocs.toLocaleString();
+      document.getElementById("kpi-pending").textContent = pendingDocs.toLocaleString();
+      document.getElementById("kpi-el-cancel").textContent = `${eliminatedDocs} / ${cancelledDocs}`;
+
+      const summaryListEl = document.getElementById("milestones-summary-list");
+      summaryListEl.innerHTML = milestonesList.map(m => {
+        const hAreaDocs = areaDocs.filter(d => d.milestone_key === m.milestone_key);
+        const t = hAreaDocs.length;
+        const pct = t ? (hAreaDocs.reduce((a, d) => a + Number(d.progress_pct || 0), 0) / t).toFixed(2) : "0.00";
+        const isCurrent = m.milestone_key === selectedMilestoneKey;
+        return `
+          <div onclick="selectDashboardMilestone('${m.milestone_key}')" class="cursor-pointer p-3 rounded-lg border transition ${isCurrent ? 'bg-zinc-800 border-zinc-500' : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'}">
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-bold text-white">${m.milestone_name} <span class="text-zinc-400 font-normal">(${t} docs)</span></span>
+              <span class="font-bold text-emerald-400">${pct}%</span>
+            </div>
+            <div class="w-full bg-zinc-800 rounded-full h-2 mb-1.5">
+              <div class="bg-emerald-500 h-2 rounded-full transition-all" style="width: ${Math.min(Number(pct), 100)}%"></div>
+            </div>
+            <p class="text-[11px] text-zinc-400 font-mono truncate">OCs: ${m.po_list.join(", ") || "N/A"}</p>
+          </div>
+        `;
+      }).join("");
+
+      const msObj = milestonesList.find(m => m.milestone_key === selectedMilestoneKey);
+      const hitoLabel = selectedMilestoneKey === "ALL" ? "Todos los Hitos" : (msObj ? msObj.milestone_name : selectedMilestoneKey);
+      const areaLabel = isGlobalArea ? "Proyecto Completo" : (MODULE_TITLES[activeModule] || activeModule);
+      document.getElementById("scurve-title-context").textContent = `${hitoLabel} · ${areaLabel}`;
+
+      const series = buildSCurveSeries(scopedDocs, selectedMilestoneKey);
+      document.getElementById("scurve-granularity-note").textContent = series.granularityText;
+
+      const ctx = document.getElementById("sCurveChart").getContext("2d");
+      if (sCurveChartInstance) sCurveChartInstance.destroy();
+
+      sCurveChartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: series.labels,
+          datasets: [
+            {
+              label: "Curva Planificada (%)",
+              data: series.planned,
+              borderColor: "#71717a",
+              borderDash: [5, 5],
+              tension: 0.25,
+              pointRadius: 2,
+              pointHoverRadius: 5,
+              pointBackgroundColor: "#71717a",
+            },
+            {
+              label: "Curva Real Acumulada (%)",
+              data: series.actual,
+              borderColor: "#34d399",
+              backgroundColor: "rgba(52, 211, 153, 0.14)",
+              fill: true,
+              spanGaps: false,
+              tension: 0.25,
+              pointRadius: 3,
+              pointHoverRadius: 6,
+              pointBackgroundColor: "#34d399",
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { labels: { color: "#e4e4e7" } },
+            tooltip: {
+              backgroundColor: "#18181b",
+              titleColor: "#ffffff",
+              bodyColor: "#e4e4e7",
+              borderColor: "#3f3f46",
+              borderWidth: 1,
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: "#a1a1aa", maxRotation: 45, minRotation: 0, autoSkip: true, maxTicksLimit: 16 },
+              grid: { color: "#27272a" }
+            },
+            y: {
+              beginAtZero: true,
+              max: 100,
+              ticks: { color: "#a1a1aa", callback: v => `${v}%` },
+              grid: { color: "#27272a" }
+            }
+          }
+        }
+      });
+    }
+
+    async function fetchAllDocuments() {
+      const res = await fetch(`/api/projects/${PROJECT_ID}/documents`);
+      const docs = await res.json();
+      allDocumentsCache = docs.map(d => {
+        const sccpTr = extractSccpTransmittal(d.sccp_comments);
+        return {
+          ...d,
+          _milestoneLabel: `${d.milestone || "Sin Hito"} · ${d.po_number || "Sin OC"}`,
+          _sccpTr: sccpTr,
+          _sccpCellVal: sccpTr ? sccpTr : "NO",
+        };
+      });
+      updateHomeCounters();
+      applyExcelFilters();
+    }
+
+    function getScopedDocuments() {
+      return allDocumentsCache.filter(d => matchesModuleScope(d, activeModule));
+    }
+
+    function applyExcelFilters() {
+      const search = document.getElementById("filter-search").value.trim().toLowerCase();
+      const scopedDocs = getScopedDocuments();
+
+      const filtered = scopedDocs.filter(d => {
+        if (search) {
+          const hay = `${d.doc_code} ${d.description} ${d.rev_group} ${d.current_rev} ${d.current_transmittal || ""} ${d.current_status || ""} ${d.sccp_comments || ""}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        for (const col of TABLE_COLUMNS) {
+          const allowedSet = colExcelFilters[col.key];
+          if (allowedSet !== null && !allowedSet.has(col.getVal(d))) {
+            return false;
+          }
+        }
+        return true;
+      });
+
+      document.getElementById("docs-counter").textContent =
+        `Mostrando ${filtered.length.toLocaleString()} de ${scopedDocs.length.toLocaleString()} documentos`;
+
+      const tbody = document.getElementById("docs-tbody");
+      tbody.innerHTML = filtered.map(d => {
+        const isEliminated = d.rev_group === "EL";
+        const isCancelled = d.rev_group === "CANCEL";
+        const isIssued = Boolean(d.is_issued);
+
+        let rowBgClass = "hover:bg-zinc-800/60";
+        if (isEliminated) {
+          rowBgClass = "bg-amber-950/35 hover:bg-amber-950/55";
+        } else if (isCancelled) {
+          rowBgClass = "bg-rose-950/35 hover:bg-rose-950/55";
+        }
+
+        let groupBadge = "bg-zinc-800 text-zinc-400 border border-zinc-700";
+        if (d.rev_group === "RI") groupBadge = "bg-zinc-800 text-zinc-200 border border-zinc-600";
+        else if (d.rev_group === "RD") groupBadge = "bg-indigo-950 text-indigo-300 border border-indigo-800";
+        else if (d.rev_group === "RC") groupBadge = "bg-emerald-950 text-emerald-300 border border-emerald-800";
+        else if (d.rev_group === "APC") groupBadge = "bg-sky-950 text-sky-300 border border-sky-800";
+        else if (d.rev_group === "EL") groupBadge = "bg-amber-900/80 text-amber-200 border border-amber-700";
+        else if (d.rev_group === "CANCEL") groupBadge = "bg-rose-900/80 text-rose-200 border border-rose-700";
+
+        let revText = d.current_rev;
+        if (d.rev_group === "SIN EMITIR") revText = "SIN EMITIR";
+        else if (d.rev_group === "CANCEL") revText = "CANCELADO";
+
+        const issueDateCell = (isIssued && d.current_rev_date)
+          ? `<span class="text-zinc-300">${d.current_rev_date}</span>`
+          : `<span class="text-zinc-500 italic text-xs">${isCancelled ? "Cancelado" : "Sin emitir"}</span>`;
+
+        const trCell = (isIssued && d.current_transmittal)
+          ? `<span class="font-mono text-zinc-300">${d.current_transmittal}</span>`
+          : `<span class="text-zinc-500 italic text-xs">${isCancelled ? "Cancelado" : "Sin emitir"}</span>`;
+
+        const commentsText = (d.current_status || "").trim();
+        const commentsCell = commentsText
+          ? `<span class="inline-block max-w-[360px] truncate text-zinc-300" title="${commentsText.replace(/"/g, '&quot;')}">${commentsText}</span>`
+          : `<span class="text-zinc-600">—</span>`;
+
+        const sccpBadge = d._sccpTr
+          ? `<span title="${d.sccp_comments.replace(/"/g, '&quot;')}" class="inline-block max-w-[220px] truncate font-mono text-xs font-semibold px-2.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">${d._sccpTr}</span>`
+          : `<span class="inline-block text-xs font-semibold px-2.5 py-0.5 rounded bg-rose-950/70 text-rose-300 border border-rose-800/80">NO</span>`;
+
+        return `
+          <tr onclick="openDocDrawer(${d.id})" class="${rowBgClass} cursor-pointer transition">
+            <td data-col="area" class="py-3 px-3 font-medium text-zinc-300 whitespace-nowrap">${d.area}</td>
+            <td data-col="doc_code" class="py-3 px-3 font-mono font-semibold text-white whitespace-nowrap">${d.doc_code}</td>
+            <td data-col="description" class="py-3 px-3 text-zinc-200 max-w-xl truncate" title="${d.description}">${d.description}</td>
+            <td data-col="milestone" class="py-3 px-3 text-zinc-400 whitespace-nowrap">${d._milestoneLabel}</td>
+            <td data-col="planned" class="py-3 px-3 text-zinc-300 whitespace-nowrap">${d.planned_date || "-"}</td>
+            <td data-col="rev_group" class="py-3 px-3 text-center whitespace-nowrap"><span class="px-2 py-0.5 rounded font-mono text-[11px] font-bold ${groupBadge}">${d.rev_group}</span></td>
+            <td data-col="rev" class="py-3 px-3 text-center whitespace-nowrap font-semibold text-zinc-200">${revText}</td>
+            <td data-col="issue_date" class="py-3 px-3 whitespace-nowrap">${issueDateCell}</td>
+            <td data-col="transmittal" class="py-3 px-3 whitespace-nowrap">${trCell}</td>
+            <td data-col="comments" class="py-3 px-3">${commentsCell}</td>
+            <td data-col="sccp" class="py-3 px-3 text-center whitespace-nowrap">${sccpBadge}</td>
+            <td data-col="progress" class="py-3 px-4 text-right font-bold text-emerald-400 whitespace-nowrap">${d.progress_pct}%</td>
+          </tr>
+        `;
+      }).join("");
+
+      applyColumnVisibility();
+    }
+
+    async function openDocDrawer(docId) {
+      const res = await fetch(`/api/documents/${docId}`);
+      const d = await res.json();
+
+      document.getElementById("drawer-area").textContent = d.area;
+      document.getElementById("drawer-group").textContent = `GRUPO: ${d.rev_group}`;
+      document.getElementById("drawer-code").textContent = d.doc_code;
+      document.getElementById("drawer-desc").textContent = d.description;
+      document.getElementById("drawer-hito").textContent = `${d.milestone || "-"} / ${d.po_number || "-"}`;
+      document.getElementById("drawer-planned").textContent = d.planned_date || "Sin fecha";
+      document.getElementById("drawer-rev").textContent = d.current_rev;
+      document.getElementById("drawer-tr").textContent = d.current_transmittal || "Sin emitir";
+      document.getElementById("drawer-pct").textContent = `${d.progress_pct}%`;
+      document.getElementById("drawer-sccp-view").textContent = d.sccp_comments || "Sin comentarios de SCCP";
+      document.getElementById("drawer-status").textContent = d.current_status || "Sin notas registradas.";
+
+      document.getElementById("doc-drawer").classList.remove("hidden");
+      document.getElementById("doc-drawer").classList.add("flex");
+    }
+
+    function closeDrawer() {
+      document.getElementById("doc-drawer").classList.add("hidden");
+      document.getElementById("doc-drawer").classList.remove("flex");
+    }
+
+    async function loadRFIs() {
+      const res = await fetch(`/api/projects/${PROJECT_ID}/rfis`);
+      allRfisCache = await res.json();
+      updateHomeCounters();
+      renderRFIs();
+    }
+
+    function renderRFIs() {
+      const status = document.getElementById("filter-rfi-status").value;
+      const filtered = allRfisCache.filter(r => {
+        if (status && r.status !== status) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById("rfis-tbody");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-zinc-500">No hay RFIs registrados con ese filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const isClosed = r.status === "CERRADO";
+        const days = typeof r.days_without_response === "number"
+          ? r.days_without_response
+          : computeDaysBetween(r.issued_date, isClosed ? r.answered_date : null);
+
+        let daysBadge = "";
+        if (isClosed) {
+          daysBadge = `<span class="px-2.5 py-0.5 rounded font-mono text-xs font-semibold bg-zinc-800 text-zinc-300 border border-zinc-700" title="Respondido en ${days} días">Respondido (${days} d)</span>`;
+        } else if (days >= 15) {
+          daysBadge = `<span class="px-2.5 py-0.5 rounded font-mono text-xs font-bold bg-rose-950 text-rose-300 border border-rose-800">${days} días</span>`;
+        } else if (days >= 7) {
+          daysBadge = `<span class="px-2.5 py-0.5 rounded font-mono text-xs font-bold bg-amber-950 text-amber-300 border border-amber-800">${days} días</span>`;
+        } else {
+          daysBadge = `<span class="px-2.5 py-0.5 rounded font-mono text-xs font-semibold bg-sky-950 text-sky-300 border border-sky-800">${days} días</span>`;
+        }
+
+        const stBadge = isClosed
+          ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+          : r.status === "EN_REVISION"
+            ? "bg-amber-950 text-amber-300 border border-amber-800"
+            : "bg-rose-950 text-rose-300 border border-rose-800";
+
+        const impacts = [r.impacts_schedule ? "Cronograma" : "", r.impacts_cost ? "Costo" : ""].filter(Boolean).join(" + ") || "Ninguno";
+
+        return `
+          <tr class="hover:bg-zinc-800/50">
+            <td class="py-3 px-4 font-mono font-semibold text-white whitespace-nowrap">${r.rfi_number}</td>
+            <td class="py-3 px-4 text-zinc-200">${r.subject}</td>
+            <td class="py-3 px-4 text-zinc-400 whitespace-nowrap">${r.discipline || "-"}</td>
+            <td class="py-3 px-4 font-mono text-zinc-400 whitespace-nowrap">${r.doc_code || "-"}</td>
+            <td class="py-3 px-4 text-zinc-400 whitespace-nowrap">${r.issued_date}</td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">${daysBadge}</td>
+            <td class="py-3 px-4 whitespace-nowrap"><span class="px-2 py-0.5 rounded font-semibold text-xs ${stBadge}">${r.status}</span></td>
+            <td class="py-3 px-4 text-zinc-300 whitespace-nowrap">${impacts}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+  </script>
+</body>
+</html>

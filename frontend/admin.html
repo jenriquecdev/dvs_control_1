@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>DVS Admin — Control Maestro Documental</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; color-scheme: dark; }
+    .tab-active { border-bottom: 2px solid #ffffff; color: #ffffff; font-weight: 600; }
+    .tab-inactive { border-bottom: 2px solid transparent; color: #a1a1aa; }
+    .tab-inactive:hover { color: #f4f4f5; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 antialiased min-h-screen">
+
+  <!-- PANTALLA DE BLOQUEO CON CONTRASEÑA -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-zinc-900 w-full max-w-md rounded-2xl border border-zinc-800 p-8 shadow-2xl space-y-6">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-white text-zinc-950 font-bold text-sm flex items-center justify-center rounded-lg tracking-wider">DVS</div>
+        <div>
+          <h1 class="text-base font-bold text-white">Módulo de Control Documental</h1>
+          <p class="text-xs text-zinc-400">Acceso restringido · Central Termoeléctrica Plaza</p>
+        </div>
+      </div>
+
+      <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label for="admin-pwd" class="block text-xs font-semibold text-zinc-300 mb-1.5">Contraseña de Administrador</label>
+          <input
+            id="admin-pwd"
+            type="password"
+            autocomplete="current-password"
+            placeholder="••••••••••••••••••••••••"
+            required
+            class="w-full px-3.5 py-2.5 text-sm bg-zinc-950 text-white border border-zinc-700 rounded-lg focus:outline-none focus:border-white"
+          />
+        </div>
+        <p id="login-error" class="text-xs text-rose-400 font-medium hidden">Contraseña incorrecta. Verifica e intenta nuevamente.</p>
+        <button type="submit" id="btn-login" class="w-full bg-white text-zinc-950 text-sm font-semibold py-2.5 rounded-lg hover:bg-zinc-200 transition">
+          Ingresar al Panel
+        </button>
+      </form>
+
+      <div class="pt-2 border-t border-zinc-800 flex justify-between items-center text-xs text-zinc-500">
+        <span>AR26002-CTPL</span>
+        <a href="/?v=2" class="text-zinc-300 hover:text-white underline">Ir a Vista Gerencial &rarr;</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERFAZ ADMINISTRATIVA INDEPENDIENTE -->
+  <div id="admin-app" class="hidden">
+    <header class="bg-zinc-900 border-b border-zinc-800 sticky top-0 z-30">
+      <div class="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 bg-white text-zinc-950 font-bold text-xs flex items-center justify-center rounded tracking-wider">DVS</div>
+          <div>
+            <h1 class="text-sm font-bold text-white leading-tight">Administración Total de Documentos y Emisiones</h1>
+            <p class="text-xs text-zinc-400">Central Termoeléctrica Plaza · AR26002-CTPL</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="openPresentationView()" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-zinc-700 transition">
+            Abrir Vista Presentación
+          </button>
+          <a href="/api/projects/1/export-excel" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 transition">
+            Exportar Excel
+          </a>
+          <button onclick="logoutAdmin()" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-zinc-700 text-zinc-300 hover:bg-zinc-800 transition">
+            Cerrar Sesión
+          </button>
+        </div>
+      </div>
+
+      <nav class="bg-zinc-950 text-zinc-200 border-b border-zinc-800 w-full px-4 sm:px-6 lg:px-8 flex gap-6 text-sm overflow-x-auto">
+        <button onclick="switchAdminTab('emissions')" id="atab-emissions" class="py-3 tab-active whitespace-nowrap">1. Editar Documento & Emisiones</button>
+        <button onclick="switchAdminTab('newdoc')" id="atab-newdoc" class="py-3 tab-inactive whitespace-nowrap">2. Crear Documento Nuevo</button>
+        <button onclick="switchAdminTab('excel')" id="atab-excel" class="py-3 tab-inactive whitespace-nowrap">3. Carga Listado Maestro</button>
+        <button onclick="switchAdminTab('rfis')" id="atab-rfis" class="py-3 tab-inactive whitespace-nowrap">4. Gestión de RFIs</button>
+      </nav>
+    </header>
+
+    <main class="w-full px-4 sm:px-6 lg:px-8 py-6">
+
+      <!-- TAB 1: EDITAR DOCUMENTO & EMISIONES -->
+      <section id="aview-emissions" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-4 bg-zinc-900 rounded-xl border border-zinc-800 p-5 space-y-3 h-fit">
+          <div>
+            <h2 class="text-base font-bold text-white">Seleccionar Documento</h2>
+            <p class="text-xs text-zinc-400">Filtra por área o busca por código / título</p>
+          </div>
+
+          <div id="admin-quick-areas" class="flex flex-wrap gap-1.5"></div>
+
+          <input id="admin-doc-search" type="text" placeholder="Buscar código, nombre o grupo (RI, RD, RC, EL, CANCEL)..." oninput="filterAdminDocs()" class="w-full px-3 py-2 text-xs bg-zinc-950 text-white border border-zinc-700 rounded-lg focus:outline-none focus:border-white" />
+
+          <div id="admin-docs-list" class="divide-y divide-zinc-800 max-h-[64vh] overflow-y-auto border border-zinc-800 rounded-lg"></div>
+        </div>
+
+        <div class="lg:col-span-8 bg-zinc-900 rounded-xl border border-zinc-800 p-6">
+          <div id="no-doc-selected" class="py-24 text-center text-zinc-500 text-sm">
+            Selecciona un documento en el panel izquierdo para editar su ficha completa, validarlo como eliminado (EL) o cancelado (CANCEL), o registrar emisiones.
+          </div>
+
+          <div id="selected-doc-panel" class="hidden space-y-6">
+            <div class="border-b border-zinc-800 pb-4 flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <span class="text-xs font-bold uppercase text-zinc-400">Editando Entregable ID #<span id="sel-id">-</span> · Grupo: <strong id="sel-group-badge" class="text-white">-</strong></span>
+                <h3 id="sel-header-code" class="text-lg font-bold text-white font-mono">CÓDIGO</h3>
+              </div>
+              <button type="button" onclick="handleDeleteDocument()" class="px-3 py-1.5 text-xs font-semibold text-rose-300 bg-rose-950/60 border border-rose-800 rounded-lg hover:bg-rose-700 hover:text-white transition">
+                Borrar Registro de BD
+              </button>
+            </div>
+
+            <!-- BLOQUE A: EDICIÓN COMPLETA DE FICHA MAESTRA -->
+            <form onsubmit="submitFullDocumentEdit(event)" class="space-y-4 bg-zinc-950 p-5 rounded-xl border border-zinc-800">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-bold uppercase text-zinc-200">A. Ficha Maestra, Estado Actual y Notas (Control Total)</h4>
+                <span id="sel-current-pct" class="text-xs font-bold text-emerald-300 bg-emerald-950/70 px-2.5 py-0.5 rounded border border-emerald-800">-</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg bg-zinc-900 border border-zinc-800 text-xs">
+                <label class="flex items-start gap-2.5 cursor-pointer">
+                  <input id="edit-mark-el" type="checkbox" onchange="onSpecialFlagChange('EL')" class="mt-0.5 rounded bg-zinc-950 border-zinc-700 text-amber-500" />
+                  <div>
+                    <span class="font-bold text-amber-300 block">Emitido para Eliminar (Grupo: EL · 100%)</span>
+                    <span class="text-zinc-400 text-[11px]">El documento tuvo emisiones previas y se emitió para eliminación.</span>
+                  </div>
+                </label>
+
+                <label class="flex items-start gap-2.5 cursor-pointer">
+                  <input id="edit-mark-cancel" type="checkbox" onchange="onSpecialFlagChange('CANCEL')" class="mt-0.5 rounded bg-zinc-950 border-zinc-700 text-rose-500" />
+                  <div>
+                    <span class="font-bold text-rose-300 block">Cancelado sin Emitir (Grupo: CANCEL · 100%)</span>
+                    <span class="text-zinc-400 text-[11px]">Nunca se emitió; ingeniería lo canceló por alcance del proyecto.</span>
+                  </div>
+                </label>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <label class="block font-semibold text-zinc-300 mb-1">N° Ítem</label>
+                  <input id="edit-item" type="number" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-zinc-300 mb-1">Área / Disciplina *</label>
+                  <input id="edit-area" list="areas-datalist" type="text" required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white uppercase" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block font-semibold text-zinc-300 mb-1">Código del Documento *</label>
+                  <input id="edit-code" type="text" required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white font-mono uppercase" />
+                </div>
+
+                <div class="sm:col-span-4">
+                  <label class="block font-semibold text-zinc-300 mb-1">Nombre / Descripción del Documento *</label>
+                  <input id="edit-desc" type="text" required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white font-medium" />
+                </div>
+
+                <div class="sm:col-span-2">
+                  <label class="block font-semibold text-zinc-300 mb-1">Hito / Orden de Compra (OC / PO)</label>
+                  <select id="edit-milestone" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white"></select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-zinc-300 mb-1">Fecha Estimada</label>
+                  <input id="edit-planned" type="date" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-zinc-300 mb-1">Fase</label>
+                  <input id="edit-phase" type="text" placeholder="Opcional" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white" />
+                </div>
+
+                <div>
+                  <label class="block font-semibold text-zinc-300 mb-1">Revisión / Grupo *</label>
+                  <select id="edit-rev" onchange="onEditRevChange()" required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white font-bold">
+                    <option value="PENDIENTE">SIN EMITIR (0%)</option>
+                    <option value="A">Rev A — RI (60%)</option>
+                    <option value="B">Rev B — RD (70%)</option>
+                    <option value="C">Rev C — RC (100%)</option>
+                    <option value="D">Rev D — RC (100%)</option>
+                    <option value="E">Rev E — RC (100%)</option>
+                    <option value="F">Rev F — RC (100%)</option>
+                    <option value="G">Rev G — RC (100%)</option>
+                    <option value="0">Rev 0 — APC (100%)</option>
+                    <option value="1">Rev 1 — APC (100%)</option>
+                    <option value="ELIMINADO">ELIMINADO — EL (100%)</option>
+                    <option value="CANCELADO">CANCELADO — CANCEL (100%)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-semibold text-zinc-300 mb-1">Fecha Emisión Actual</label>
+                  <input id="edit-rev-date" type="date" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-zinc-300 mb-1">Transmittal Actual</label>
+                  <input id="edit-tr" type="text" placeholder="Sin emitir" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white font-mono" />
+                </div>
+                <div>
+                  <label class="block font-semibold text-zinc-300 mb-1">% Avance</label>
+                  <input id="edit-pct" type="number" step="0.01" min="0" max="100" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white font-bold" />
+                </div>
+
+                <div class="sm:col-span-4">
+                  <div class="flex justify-between items-center mb-1">
+                    <label class="font-semibold text-zinc-300">Notas / Bitácora General (Se muestra en la columna Notas)</label>
+                    <button type="button" onclick="document.getElementById('edit-status').value = ''" class="text-[11px] text-rose-400 hover:underline font-semibold">
+                      Borrar notas
+                    </button>
+                  </div>
+                  <textarea id="edit-status" rows="2" placeholder="Escribe, edita o deja vacío para borrar las notas existentes..." class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white"></textarea>
+                </div>
+
+                <div class="sm:col-span-4">
+                  <div class="flex justify-between items-center mb-1">
+                    <label class="font-semibold text-sky-300">Comentarios de SCCP (Transmittal en el que llegaron; vacío = NO en rojo)</label>
+                    <button type="button" onclick="document.getElementById('edit-sccp').value = ''" class="text-[11px] text-rose-400 hover:underline font-semibold">
+                      Borrar SCCP
+                    </button>
+                  </div>
+                  <textarea id="edit-sccp" rows="2" placeholder="Ej. AR26002-SCCP-TR-0045 (dejar vacío si no hay comentarios de SCCP)..." class="w-full px-3 py-2 border border-sky-900 rounded-lg bg-sky-950/30 text-white"></textarea>
+                </div>
+              </div>
+
+              <div class="flex justify-end pt-1">
+                <button type="submit" class="px-5 py-2.5 bg-white text-zinc-950 text-xs font-semibold rounded-lg hover:bg-zinc-200 transition">
+                  Guardar Cambios en Ficha
+                </button>
+              </div>
+            </form>
+
+            <!-- BLOQUE B: REGISTRAR NUEVA EMISIÓN -->
+            <form onsubmit="submitNewEmission(event)" class="space-y-3 bg-emerald-950/30 p-5 rounded-xl border border-emerald-800/60">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-xs font-bold uppercase text-emerald-300">B. Registrar Nueva Emisión (Actualiza Revisión, Fecha y Transmittal)</h4>
+                <label class="flex items-center gap-2 text-xs text-amber-300 font-semibold cursor-pointer">
+                  <input id="em-for-delete" type="checkbox" class="rounded bg-zinc-950 border-zinc-700 text-amber-500" />
+                  <span>Emitido para Eliminar (EL · 100%)</span>
+                </label>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <label class="block text-zinc-300 mb-1">Nueva Revisión *</label>
+                  <select id="em-rev" required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white font-semibold">
+                    <option value="A">Rev A — RI (60%)</option>
+                    <option value="B">Rev B — RD (70%)</option>
+                    <option value="C">Rev C — RC (100%)</option>
+                    <option value="D">Rev D — RC (100%)</option>
+                    <option value="E">Rev E — RC (100%)</option>
+                    <option value="F">Rev F — RC (100%)</option>
+                    <option value="G">Rev G — RC (100%)</option>
+                    <option value="0">Rev 0 — APC (100%)</option>
+                    <option value="1">Rev 1 — APC (100%)</option>
+                    <option value="ELIMINADO">ELIMINADO — EL (100%)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-zinc-300 mb-1">Fecha de Emisión *</label>
+                  <input id="em-date" type="date" required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white" />
+                </div>
+                <div>
+                  <label class="block text-zinc-300 mb-1">N° Transmittal</label>
+                  <input id="em-tr" type="text" placeholder="AR26002-DVS-TR-0150" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white" />
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="block text-zinc-300 mb-1">Nota de esta emisión</label>
+                  <input id="em-comments" type="text" placeholder="Ej. Emitido para revisión / Emitido para eliminar..." class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-900 text-white" />
+                </div>
+              </div>
+              <div class="flex justify-end">
+                <button type="submit" class="px-5 py-2 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-500 transition">
+                  Registrar Emisión
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: CREAR DOCUMENTO NUEVO -->
+      <section id="aview-newdoc" class="hidden max-w-4xl mx-auto">
+        <div class="bg-zinc-900 rounded-xl border border-zinc-800 p-6 space-y-5">
+          <div>
+            <h2 class="text-base font-bold text-white">Incorporar Nuevo Entregable a la Matriz</h2>
+            <p class="text-xs text-zinc-400">Crea un documento nuevo en la base de datos y opcionalmente registra su emisión inicial</p>
+          </div>
+
+          <form onsubmit="submitCreateDocument(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div>
+              <label class="block font-semibold text-zinc-300 mb-1">Área / Disciplina *</label>
+              <input id="nd-area" list="areas-datalist" type="text" placeholder="CIVIL, ELÉCTRICA, I&C..." required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white uppercase" />
+              <datalist id="areas-datalist"></datalist>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block font-semibold text-zinc-300 mb-1">Código del Documento *</label>
+              <input id="nd-code" type="text" placeholder="Ej. AR26002-CTPL-DVS0-PR-PI-099" required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white font-mono uppercase" />
+            </div>
+
+            <div class="sm:col-span-3">
+              <label class="block font-semibold text-zinc-300 mb-1">Descripción / Título del Documento *</label>
+              <input id="nd-desc" type="text" placeholder="Nombre completo del plano, memoria o especificación..." required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white" />
+            </div>
+
+            <div>
+              <label class="block font-semibold text-zinc-300 mb-1">Hito / Orden de Compra (OC / PO)</label>
+              <select id="nd-milestone" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white">
+                <option value="">Sin Hito / PO asignado</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-zinc-300 mb-1">Fecha Estimada</label>
+              <input id="nd-planned" type="date" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white" />
+            </div>
+            <div>
+              <label class="block font-semibold text-zinc-300 mb-1">Fase (Opcional)</label>
+              <input id="nd-phase" type="text" placeholder="Ej. INGENIERÍA DE DETALLE" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white" />
+            </div>
+
+            <div class="sm:col-span-3 border-t border-zinc-800 pt-3 mt-1">
+              <p class="font-bold text-zinc-200 mb-2">Estado Inicial (Opcional — dejar en SIN EMITIR si aún no se emite)</p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-zinc-400 mb-1">Revisión Inicial</label>
+                  <select id="nd-rev" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white">
+                    <option value="PENDIENTE">SIN EMITIR (0%)</option>
+                    <option value="A">Rev A — RI (60%)</option>
+                    <option value="B">Rev B — RD (70%)</option>
+                    <option value="C">Rev C — RC (100%)</option>
+                    <option value="D">Rev D — RC (100%)</option>
+                    <option value="0">Rev 0 — APC (100%)</option>
+                    <option value="CANCELADO">CANCELADO — CANCEL (100%)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-zinc-400 mb-1">Fecha Emisión Inicial</label>
+                  <input id="nd-rev-date" type="date" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white" />
+                </div>
+                <div>
+                  <label class="block text-zinc-400 mb-1">Transmittal Inicial</label>
+                  <input id="nd-tr" type="text" placeholder="AR26002-DVS-TR-..." class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white" />
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="block text-zinc-400 mb-1">Notas / Bitácora (Opcional)</label>
+                  <input id="nd-comments" type="text" placeholder="Observación inicial..." class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white" />
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="block text-zinc-400 mb-1">Comentarios SCCP (Opcional)</label>
+                  <input id="nd-sccp" type="text" placeholder="Transmittal en el que llegaron comentarios SCCP..." class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white" />
+                </div>
+              </div>
+            </div>
+
+            <div class="sm:col-span-3 flex items-center justify-between pt-2">
+              <span id="nd-feedback" class="text-xs font-semibold text-emerald-400"></span>
+              <button type="submit" class="px-6 py-2.5 bg-white text-zinc-950 font-semibold rounded-lg hover:bg-zinc-200 transition">
+                Crear Documento en Matriz
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: CARGA LISTADO MAESTRO -->
+      <section id="aview-excel" class="hidden max-w-2xl mx-auto">
+        <div class="bg-zinc-900 p-6 rounded-xl border border-zinc-800 space-y-4">
+          <h2 class="text-base font-bold text-white">Sincronización desde Listado Maestro (.xlsx)</h2>
+          <p class="text-xs text-zinc-400">Sube tu Listado Maestro oficial. Lee la revisión real desde la <strong class="text-zinc-200">Columna L</strong>, la fecha de emisión desde la <strong class="text-zinc-200">Columna M</strong>, ignora la <strong class="text-zinc-200">Columna F</strong> y clasifica automáticamente los grupos (<strong class="text-zinc-200">RI, RD, RC, APC, EL, CANCEL, SIN EMITIR</strong>).</p>
+          <form onsubmit="handleExcelUpload(event)" class="space-y-3">
+            <input type="file" id="excel-file-input" accept=".xlsx,.xlsm" required class="block w-full text-xs text-zinc-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-white file:text-zinc-950 hover:file:bg-zinc-200" />
+            <button type="submit" id="btn-upload-excel" class="w-full bg-white text-zinc-950 text-xs font-semibold py-2.5 rounded-lg hover:bg-zinc-200 transition">
+              Procesar y Sincronizar Listado Maestro
+            </button>
+          </form>
+          <div id="excel-upload-result" class="text-xs text-emerald-400 font-semibold"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: GESTIÓN DE RFIs (CREAR + EDITAR EXISTENTES + DÍAS SCCP) -->
+      <section id="aview-rfis" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-zinc-900 p-6 rounded-xl border border-zinc-800 space-y-4 h-fit">
+          <div class="flex items-center justify-between">
+            <h2 id="rfi-form-title" class="text-base font-bold text-white">Registrar Nuevo RFI</h2>
+            <button type="button" id="btn-cancel-rfi-edit" onclick="resetRFIForm()" class="hidden text-xs text-amber-400 hover:underline font-semibold">
+              + Nuevo RFI (Cancelar edición)
+            </button>
+          </div>
+
+          <form onsubmit="handleSaveRFI(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <input type="hidden" id="rfi-edit-id" value="" />
+
+            <div>
+              <label class="block text-zinc-400 mb-1">Código RFI *</label>
+              <input id="rfi-num" type="text" placeholder="Ej. AR26002-CTPL-DVS0-CI-RI-001" required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white font-mono uppercase" />
+            </div>
+            <div>
+              <label class="block text-zinc-400 mb-1">Disciplina</label>
+              <input id="rfi-disc" list="areas-datalist" type="text" placeholder="Ej. CIVIL" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white uppercase" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-zinc-400 mb-1">Asunto Técnico *</label>
+              <input id="rfi-subject" type="text" placeholder="Asunto del RFI..." required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white" />
+            </div>
+
+            <div>
+              <label class="block text-zinc-400 mb-1">Fecha Emisión *</label>
+              <input id="rfi-date" type="date" required class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white" />
+            </div>
+            <div>
+              <label class="block text-zinc-400 mb-1">Estado</label>
+              <select id="rfi-status" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white font-semibold">
+                <option value="ABIERTO">ABIERTO</option>
+                <option value="EN_REVISION">EN REVISIÓN</option>
+                <option value="CERRADO">CERRADO</option>
+              </select>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-zinc-400 mb-1">Documento Asociado (Opcional — buscar por código)</label>
+              <input id="rfi-doc-code" list="rfi-docs-datalist" type="text" placeholder="Buscar código de documento o dejar vacío..." class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white font-mono uppercase" />
+              <datalist id="rfi-docs-datalist"></datalist>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-zinc-400 mb-1">Resumen de la Consulta</label>
+              <textarea id="rfi-question" rows="3" placeholder="Detalle de la consulta técnica..." class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-zinc-400 mb-1">Fecha Respuesta SCCP (Opcional)</label>
+              <input id="rfi-answered-date" type="date" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white" />
+            </div>
+            <div>
+              <label class="block text-zinc-400 mb-1">Fecha Límite (Opcional)</label>
+              <input id="rfi-due-date" type="date" class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="block text-zinc-400 mb-1">Resumen de Respuesta / Cierre (Opcional)</label>
+              <textarea id="rfi-answer" rows="2" placeholder="Respuesta recibida o notas de cierre..." class="w-full px-3 py-2 border border-zinc-700 rounded-lg bg-zinc-950 text-white"></textarea>
+            </div>
+
+            <div class="sm:col-span-2 flex items-center gap-4 text-zinc-300">
+              <label class="flex items-center gap-1.5"><input id="rfi-impact-sch" type="checkbox" class="rounded bg-zinc-950 border-zinc-700" /> Impacta Cronograma</label>
+              <label class="flex items-center gap-1.5"><input id="rfi-impact-cost" type="checkbox" class="rounded bg-zinc-950 border-zinc-700" /> Impacta Costo</label>
+            </div>
+
+            <button type="submit" id="btn-save-rfi" class="sm:col-span-2 bg-white text-zinc-950 font-semibold py-2.5 rounded-lg hover:bg-zinc-200 transition">
+              Guardar RFI
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-zinc-900 rounded-xl border border-zinc-800 overflow-hidden">
+          <div class="p-4 border-b border-zinc-800 bg-zinc-950 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">RFIs Registrados (Haz clic en Editar para modificar)</h3>
+            <span id="rfi-total-badge" class="text-xs text-zinc-400">0 registros</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-zinc-950 text-zinc-400 uppercase border-b border-zinc-800">
+                <tr>
+                  <th class="py-3 px-4">N° RFI</th>
+                  <th class="py-3 px-4">Asunto</th>
+                  <th class="py-3 px-4">Emisión</th>
+                  <th class="py-3 px-4 text-center">Días SCCP</th>
+                  <th class="py-3 px-4">Estado</th>
+                  <th class="py-3 px-4 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="admin-rfis-tbody" class="divide-y divide-zinc-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    const PROJECT_ID = 1;
+    let adminKey = sessionStorage.getItem("dvs_admin_session") || "";
+    let allDocs = [];
+    let allAdminRfis = [];
+    let selectedDocId = null;
+    let adminAreaFilter = "TODAS";
+
+    const QUICK_AREAS = ["TODAS", "CIVIL", "ELÉCTRICA", "I&C", "MECÁNICA", "PROCESOS", "TUBERÍA"];
+    const STANDARD_AREAS = ["CIVIL", "ELÉCTRICA", "I&C", "MECÁNICA", "PROCESOS", "TUBERÍA"];
+
+    const REV_DEFAULTS = {
+      PENDIENTE: 0,
+      "SIN EMITIR": 0,
+      A: 60,
+      B: 70,
+      C: 100,
+      D: 100,
+      E: 100,
+      F: 100,
+      G: 100,
+      "0": 100,
+      "1": 100,
+      ELIMINADO: 100,
+      CANCELADO: 100,
+    };
+
+    function openPresentationView() {
+      window.open(`/?v=${Date.now()}`, "_blank");
+    }
+
+    function normalizeText(str) {
+      return (str || "").toString().trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function matchesAdminArea(docArea, target) {
+      if (!target || target === "TODAS") return true;
+      const a = normalizeText(docArea);
+      const t = normalizeText(target);
+      if (t === "I&C") return a === "I&C" || a.includes("INSTRUMENT");
+      if (t === "TUBERIA") return a.includes("TUBERIA") || a.includes("PIPING");
+      if (t === "ELECTRICA") return a.includes("ELECTRIC");
+      if (t === "MECANICA") return a.includes("MECANIC");
+      if (t === "CIVIL") return a.includes("CIVIL") || a.includes("ESTRUCTUR");
+      return a === t;
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      document.getElementById("em-date").value = new Date().toISOString().split("T")[0];
+      renderQuickAreaButtons();
+      if (adminKey) {
+        const ok = await verifyStoredKey(adminKey);
+        if (ok) {
+          unlockAdminUI();
+          return;
+        }
+      }
+      document.getElementById("admin-pwd").focus();
+    });
+
+    async function verifyStoredKey(key) {
+      try {
+        const res = await fetch("/api/admin/verify", { headers: { "x-admin-key": key } });
+        return res.ok;
+      } catch {
+        return false;
+      }
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const input = document.getElementById("admin-pwd");
+      const errEl = document.getElementById("login-error");
+      const btn = document.getElementById("btn-login");
+      const key = input.value.trim();
+
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+      errEl.classList.add("hidden");
+
+      const ok = await verifyStoredKey(key);
+      btn.disabled = false;
+      btn.textContent = "Ingresar al Panel";
+
+      if (ok) {
+        adminKey = key;
+        sessionStorage.setItem("dvs_admin_session", key);
+        input.value = "";
+        unlockAdminUI();
+      } else {
+        errEl.classList.remove("hidden");
+        input.select();
+      }
+    }
+
+    function unlockAdminUI() {
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("admin-app").classList.remove("hidden");
+      loadMilestonesSelect();
+      loadAdminDocuments();
+      loadAdminRFIs();
+    }
+
+    function logoutAdmin() {
+      adminKey = "";
+      sessionStorage.removeItem("dvs_admin_session");
+      document.getElementById("admin-app").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+      document.getElementById("admin-pwd").focus();
+    }
+
+    function switchAdminTab(tab) {
+      ["emissions", "newdoc", "excel", "rfis"].forEach(t => {
+        document.getElementById(`aview-${t}`).classList.toggle("hidden", t !== tab);
+        document.getElementById(`atab-${t}`).className = t === tab
+          ? "py-3 tab-active whitespace-nowrap"
+          : "py-3 tab-inactive whitespace-nowrap";
+      });
+    }
+
+    function renderQuickAreaButtons() {
+      const container = document.getElementById("admin-quick-areas");
+      container.innerHTML = QUICK_AREAS.map(a => {
+        const active = a === adminAreaFilter;
+        const cls = active
+          ? "bg-white text-zinc-950 font-bold"
+          : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700 font-medium";
+        return `
+          <button type="button" onclick="setAdminAreaFilter('${a}')" class="px-2 py-1 rounded text-[11px] transition ${cls}">
+            ${a}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function setAdminAreaFilter(area) {
+      adminAreaFilter = area;
+      renderQuickAreaButtons();
+      filterAdminDocs();
+    }
+
+    async function loadAdminDocuments() {
+      const res = await fetch(`/api/projects/${PROJECT_ID}/documents`);
+      allDocs = await res.json();
+
+      const areas = [...new Set([...STANDARD_AREAS, ...allDocs.map(d => d.area)])].sort();
+      document.getElementById("areas-datalist").innerHTML =
+        areas.map(a => `<option value="${a}">`).join("");
+
+      const rfiDocsList = document.getElementById("rfi-docs-datalist");
+      if (rfiDocsList) {
+        rfiDocsList.innerHTML = allDocs
+          .map(d => `<option value="${d.doc_code}">${d.description}</option>`)
+          .join("");
+      }
+
+      filterAdminDocs();
+    }
+
+    async function loadMilestonesSelect() {
+      const res = await fetch(`/api/projects/${PROJECT_ID}/milestones`);
+      const list = await res.json();
+      const optionsHtml = `<option value="">Sin Hito / PO asignado</option>` +
+        list.map(m => `<option value="${m.id}">${m.label}</option>`).join("");
+
+      document.getElementById("nd-milestone").innerHTML = optionsHtml;
+      document.getElementById("edit-milestone").innerHTML = optionsHtml;
+    }
+
+    function filterAdminDocs() {
+      const q = document.getElementById("admin-doc-search").value.trim().toLowerCase();
+
+      const filtered = allDocs.filter(d => {
+        if (!matchesAdminArea(d.area, adminAreaFilter)) return false;
+        if (q) {
+          const hay = `${d.doc_code} ${d.description} ${d.rev_group} ${d.current_transmittal || ""} ${d.current_status || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const container = document.getElementById("admin-docs-list");
+      container.innerHTML = filtered.slice(0, 300).map(d => {
+        const activeCls = d.id === selectedDocId ? "bg-zinc-800 border-l-4 border-l-white" : "hover:bg-zinc-800/50";
+        return `
+          <button type="button" onclick="selectDocumentForEdit(${d.id})" class="w-full text-left p-3 transition block ${activeCls}">
+            <div class="flex justify-between items-center gap-2">
+              <span class="font-mono text-xs font-bold text-white">${d.doc_code}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-zinc-800 text-zinc-200 border border-zinc-700">${d.rev_group} (${d.current_rev})</span>
+            </div>
+            <p class="text-xs text-zinc-400 truncate mt-0.5">${d.description}</p>
+            <span class="text-[10px] text-zinc-500 uppercase">${d.area} · Avance ${d.progress_pct}%</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function onSpecialFlagChange(type) {
+      const elBox = document.getElementById("edit-mark-el");
+      const cancelBox = document.getElementById("edit-mark-cancel");
+      if (type === "EL" && elBox.checked) {
+        cancelBox.checked = false;
+        document.getElementById("edit-pct").value = 100;
+      } else if (type === "CANCEL" && cancelBox.checked) {
+        elBox.checked = false;
+        document.getElementById("edit-rev").value = "CANCELADO";
+        document.getElementById("edit-pct").value = 100;
+      }
+    }
+
+    function onEditRevChange() {
+      const rev = document.getElementById("edit-rev").value;
+      document.getElementById("edit-pct").value = REV_DEFAULTS[rev] ?? 0;
+    }
+
+    async function selectDocumentForEdit(docId) {
+      selectedDocId = docId;
+      filterAdminDocs();
+
+      const res = await fetch(`/api/documents/${docId}`);
+      const d = await res.json();
+
+      document.getElementById("no-doc-selected").classList.add("hidden");
+      document.getElementById("selected-doc-panel").classList.remove("hidden");
+
+      document.getElementById("sel-id").textContent = d.id;
+      document.getElementById("sel-group-badge").textContent = d.rev_group;
+      document.getElementById("sel-header-code").textContent = d.doc_code;
+      document.getElementById("sel-current-pct").textContent = `Avance: ${d.progress_pct}%`;
+
+      document.getElementById("edit-mark-el").checked = Boolean(d.is_eliminated);
+      document.getElementById("edit-mark-cancel").checked = Boolean(d.is_cancelled);
+
+      document.getElementById("edit-item").value = d.item_number || "";
+      document.getElementById("edit-area").value = d.area || "";
+      document.getElementById("edit-code").value = d.doc_code || "";
+      document.getElementById("edit-desc").value = d.description || "";
+      document.getElementById("edit-milestone").value = d.milestone_po_id ? String(d.milestone_po_id) : "";
+      document.getElementById("edit-planned").value = d.planned_date || "";
+      document.getElementById("edit-phase").value = d.phase || "";
+      document.getElementById("edit-rev").value = d.rev_group === "SIN EMITIR" ? "PENDIENTE" : d.current_rev;
+      document.getElementById("edit-rev-date").value = d.current_rev_date || "";
+      document.getElementById("edit-tr").value = d.current_transmittal || "";
+      document.getElementById("edit-pct").value = d.progress_pct ?? 0;
+      document.getElementById("edit-status").value = d.current_status || "";
+      document.getElementById("edit-sccp").value = d.sccp_comments || "";
+    }
+
+    async function submitFullDocumentEdit(e) {
+      e.preventDefault();
+      if (!selectedDocId) return;
+
+      const msVal = document.getElementById("edit-milestone").value;
+      const itemVal = document.getElementById("edit-item").value;
+      const pctVal = document.getElementById("edit-pct").value;
+
+      const payload = {
+        item_number: itemVal ? parseInt(itemVal, 10) : null,
+        area: document.getElementById("edit-area").value,
+        doc_code: document.getElementById("edit-code").value,
+        description: document.getElementById("edit-desc").value,
+        milestone_po_id: msVal ? parseInt(msVal, 10) : null,
+        planned_date: document.getElementById("edit-planned").value || null,
+        phase: document.getElementById("edit-phase").value || null,
+        current_rev: document.getElementById("edit-rev").value,
+        current_rev_date: document.getElementById("edit-rev-date").value || null,
+        current_transmittal: document.getElementById("edit-tr").value || null,
+        current_status: document.getElementById("edit-status").value,
+        sccp_comments: document.getElementById("edit-sccp").value,
+        custom_pct: pctVal !== "" ? parseFloat(pctVal) : null,
+        mark_for_delete: document.getElementById("edit-mark-el").checked,
+        mark_cancelled: document.getElementById("edit-mark-cancel").checked,
+      };
+
+      const res = await fetch(`/api/admin/documents/${selectedDocId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        await loadAdminDocuments();
+        await selectDocumentForEdit(selectedDocId);
+        alert(data.message);
+      } else {
+        alert(data.detail || "Error al actualizar documento");
+      }
+    }
+
+    async function handleDeleteDocument() {
+      if (!selectedDocId) return;
+      const code = document.getElementById("edit-code").value;
+      if (!confirm(`¿Borrar de la base de datos el registro ${code}? (Si solo deseas marcarlo como Eliminado o Cancelado con 100%, usa las casillas de arriba).`)) return;
+
+      const res = await fetch(`/api/admin/documents/${selectedDocId}`, {
+        method: "DELETE",
+        headers: { "x-admin-key": adminKey },
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        selectedDocId = null;
+        document.getElementById("selected-doc-panel").classList.add("hidden");
+        document.getElementById("no-doc-selected").classList.remove("hidden");
+        await loadAdminDocuments();
+        alert(data.message);
+      } else {
+        alert(data.detail || "Error al eliminar documento");
+      }
+    }
+
+    async function submitNewEmission(e) {
+      e.preventDefault();
+      if (!selectedDocId) return;
+
+      const payload = {
+        rev_code: document.getElementById("em-rev").value,
+        issue_date: document.getElementById("em-date").value,
+        transmittal_code: document.getElementById("em-tr").value.trim() || null,
+        status_comments: document.getElementById("em-comments").value.trim() || null,
+        is_for_delete: document.getElementById("em-for-delete").checked,
+      };
+
+      const res = await fetch(`/api/admin/documents/${selectedDocId}/revisions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById("em-tr").value = "";
+        document.getElementById("em-comments").value = "";
+        document.getElementById("em-for-delete").checked = false;
+        await loadAdminDocuments();
+        await selectDocumentForEdit(selectedDocId);
+        alert(data.message);
+      } else {
+        alert(data.detail || "Error al registrar emisión");
+      }
+    }
+
+    async function submitCreateDocument(e) {
+      e.preventDefault();
+      const msVal = document.getElementById("nd-milestone").value;
+      const revVal = document.getElementById("nd-rev").value;
+      const revDateVal = document.getElementById("nd-rev-date").value;
+
+      if (!["PENDIENTE", "CANCELADO"].includes(revVal) && !revDateVal) {
+        alert("Si seleccionas una revisión emitida, indica la Fecha de Emisión Inicial.");
+        return;
+      }
+
+      const payload = {
+        area: document.getElementById("nd-area").value,
+        doc_code: document.getElementById("nd-code").value,
+        description: document.getElementById("nd-desc").value,
+        milestone_po_id: msVal ? parseInt(msVal, 10) : null,
+        planned_date: document.getElementById("nd-planned").value || null,
+        phase: document.getElementById("nd-phase").value || null,
+        initial_rev: revVal,
+        initial_rev_date: revDateVal || null,
+        initial_transmittal: document.getElementById("nd-tr").value || null,
+        status_comments: document.getElementById("nd-comments").value || null,
+        sccp_comments: document.getElementById("nd-sccp").value || null,
+      };
+
+      const res = await fetch(`/api/admin/projects/${PROJECT_ID}/documents`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        e.target.reset();
+        document.getElementById("nd-feedback").textContent = data.message;
+        await loadAdminDocuments();
+      } else {
+        alert(data.detail || "Error al crear documento");
+      }
+    }
+
+    async function handleExcelUpload(e) {
+      e.preventDefault();
+      const fileInput = document.getElementById("excel-file-input");
+      if (!fileInput.files.length) return;
+
+      const btn = document.getElementById("btn-upload-excel");
+      btn.textContent = "Procesando archivo...";
+      btn.disabled = true;
+
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+
+      try {
+        const res = await fetch(`/api/admin/projects/${PROJECT_ID}/import-excel`, {
+          method: "POST",
+          headers: { "x-admin-key": adminKey },
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Error al importar");
+        document.getElementById("excel-upload-result").textContent =
+          `Sincronizado: ${data.filas_procesadas} filas (${data.documentos_nuevos} nuevos, ${data.documentos_actualizados} actualizados, ${data.codigos_antiguos_eliminados} antiguos depurados).`;
+        await loadAdminDocuments();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.textContent = "Procesar y Sincronizar Listado Maestro";
+        btn.disabled = false;
+      }
+    }
+
+    // ==========================================
+    // GESTIÓN COMPLETA DE RFIs (CREAR, EDITAR, BORRAR + DÍAS SCCP)
+    // ==========================================
+    async function loadAdminRFIs() {
+      const res = await fetch(`/api/projects/${PROJECT_ID}/rfis`);
+      allAdminRfis = await res.json();
+      document.getElementById("rfi-total-badge").textContent = `${allAdminRfis.length} registros`;
+      const tbody = document.getElementById("admin-rfis-tbody");
+
+      tbody.innerHTML = allAdminRfis.length
+        ? allAdminRfis.map(r => {
+            const isClosed = r.status === "CERRADO";
+            const days = typeof r.days_without_response === "number" ? r.days_without_response : 0;
+            const daysLabel = isClosed ? `${days} d (Cerrado)` : `${days} d`;
+            const daysCls = isClosed
+              ? "text-zinc-400"
+              : days >= 15
+                ? "text-rose-400 font-bold"
+                : days >= 7
+                  ? "text-amber-400 font-bold"
+                  : "text-sky-400 font-semibold";
+            const stBadge = isClosed
+              ? "text-emerald-400"
+              : r.status === "EN_REVISION" ? "text-amber-400" : "text-rose-400";
+            return `
+              <tr class="hover:bg-zinc-800/40">
+                <td class="py-2.5 px-4 font-mono font-bold text-white whitespace-nowrap">${r.rfi_number}</td>
+                <td class="py-2.5 px-4 text-zinc-300 max-w-xs truncate" title="${r.subject}">${r.subject}</td>
+                <td class="py-2.5 px-4 text-zinc-400 whitespace-nowrap">${r.issued_date}</td>
+                <td class="py-2.5 px-4 text-center font-mono ${daysCls} whitespace-nowrap">${daysLabel}</td>
+                <td class="py-2.5 px-4 font-semibold ${stBadge} whitespace-nowrap">${r.status}</td>
+                <td class="py-2.5 px-4 text-right whitespace-nowrap space-x-2">
+                  <button type="button" onclick="editAdminRFI(${r.id})" class="px-2 py-1 rounded bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-zinc-700 font-semibold">
+                    Editar
+                  </button>
+                  <button type="button" onclick="deleteAdminRFI(${r.id})" class="px-2 py-1 rounded bg-rose-950/60 text-rose-300 hover:bg-rose-700 hover:text-white border border-rose-800 font-semibold">
+                    Borrar
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="6" class="py-6 text-center text-zinc-500">Sin RFIs registrados.</td></tr>`;
+    }
+
+    function editAdminRFI(rfiId) {
+      const r = allAdminRfis.find(x => x.id === rfiId);
+      if (!r) return;
+
+      document.getElementById("rfi-edit-id").value = r.id;
+      document.getElementById("rfi-form-title").textContent = `Editando RFI: ${r.rfi_number}`;
+      document.getElementById("btn-cancel-rfi-edit").classList.remove("hidden");
+      document.getElementById("btn-save-rfi").textContent = "Guardar Cambios del RFI";
+
+      document.getElementById("rfi-num").value = r.rfi_number || "";
+      document.getElementById("rfi-disc").value = r.discipline || "";
+      document.getElementById("rfi-subject").value = r.subject || "";
+      document.getElementById("rfi-date").value = r.issued_date || "";
+      document.getElementById("rfi-status").value = r.status || "ABIERTO";
+      document.getElementById("rfi-doc-code").value = r.doc_code || "";
+      document.getElementById("rfi-question").value = r.question_summary || "";
+      document.getElementById("rfi-answered-date").value = r.answered_date || "";
+      document.getElementById("rfi-due-date").value = r.due_date || "";
+      document.getElementById("rfi-answer").value = r.answer_summary || "";
+      document.getElementById("rfi-impact-sch").checked = Boolean(r.impacts_schedule);
+      document.getElementById("rfi-impact-cost").checked = Boolean(r.impacts_cost);
+    }
+
+    function resetRFIForm() {
+      document.getElementById("rfi-edit-id").value = "";
+      document.getElementById("rfi-form-title").textContent = "Registrar Nuevo RFI";
+      document.getElementById("btn-cancel-rfi-edit").classList.add("hidden");
+      document.getElementById("btn-save-rfi").textContent = "Guardar RFI";
+
+      document.getElementById("rfi-num").value = "";
+      document.getElementById("rfi-disc").value = "";
+      document.getElementById("rfi-subject").value = "";
+      document.getElementById("rfi-date").value = "";
+      document.getElementById("rfi-status").value = "ABIERTO";
+      document.getElementById("rfi-doc-code").value = "";
+      document.getElementById("rfi-question").value = "";
+      document.getElementById("rfi-answered-date").value = "";
+      document.getElementById("rfi-due-date").value = "";
+      document.getElementById("rfi-answer").value = "";
+      document.getElementById("rfi-impact-sch").checked = false;
+      document.getElementById("rfi-impact-cost").checked = false;
+    }
+
+    async function handleSaveRFI(e) {
+      e.preventDefault();
+      const editId = document.getElementById("rfi-edit-id").value;
+      const codeInput = document.getElementById("rfi-doc-code").value.trim().toUpperCase();
+      const matchedDoc = codeInput ? allDocs.find(d => d.doc_code.toUpperCase() === codeInput) : null;
+
+      const payload = {
+        rfi_number: document.getElementById("rfi-num").value,
+        subject: document.getElementById("rfi-subject").value,
+        discipline: document.getElementById("rfi-disc").value || null,
+        document_id: matchedDoc ? matchedDoc.id : null,
+        issued_date: document.getElementById("rfi-date").value,
+        due_date: document.getElementById("rfi-due-date").value || null,
+        answered_date: document.getElementById("rfi-answered-date").value || null,
+        status: document.getElementById("rfi-status").value,
+        question_summary: document.getElementById("rfi-question").value || null,
+        answer_summary: document.getElementById("rfi-answer").value || null,
+        impacts_schedule: document.getElementById("rfi-impact-sch").checked,
+        impacts_cost: document.getElementById("rfi-impact-cost").checked,
+      };
+
+      const url = editId
+        ? `/api/admin/rfis/${editId}`
+        : `/api/admin/projects/${PROJECT_ID}/rfis`;
+      const method = editId ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json", "x-admin-key": adminKey },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        resetRFIForm();
+        await loadAdminRFIs();
+        alert(data.message || "RFI guardado correctamente");
+      } else {
+        alert(data.detail || "Error al guardar RFI");
+      }
+    }
+
+    async function deleteAdminRFI(rfiId) {
+      const r = allAdminRfis.find(x => x.id === rfiId);
+      if (!confirm(`¿Eliminar permanentemente el RFI ${r ? r.rfi_number : rfiId}?`)) return;
+
+      const res = await fetch(`/api/admin/rfis/${rfiId}`, {
+        method: "DELETE",
+        headers: { "x-admin-key": adminKey },
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        if (String(document.getElementById("rfi-edit-id").value) === String(rfiId)) {
+          resetRFIForm();
+        }
+        await loadAdminRFIs();
+        alert(data.message);
+      } else {
+        alert(data.detail || "Error al eliminar RFI");
+      }
+    }
+  </script>
+</body>
+</html>
