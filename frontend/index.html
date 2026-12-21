@@ -47,7 +47,7 @@
     <nav id="workspace-nav" class="hidden w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6 text-sm overflow-x-auto bg-zinc-950 border-t border-zinc-800">
       <div class="flex gap-6">
         <button onclick="switchTab('documents')" id="tab-documents" class="py-3 tab-active whitespace-nowrap">1. Matriz de Documentos</button>
-        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 tab-inactive whitespace-nowrap">2. Curva S por Hito & Resumen</button>
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 tab-inactive whitespace-nowrap">2. Curva por Hito & Resumen</button>
         <button onclick="switchTab('rfis')" id="tab-rfis" class="py-3 tab-inactive whitespace-nowrap">3. Control de RFIs</button>
       </div>
       <span id="active-area-badge" class="hidden sm:inline-block text-xs font-bold uppercase px-3 py-1 rounded-md bg-zinc-800 text-white border border-zinc-700 tracking-wide">
@@ -166,7 +166,7 @@
     <section id="view-dashboard" class="hidden space-y-6">
       <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 class="text-sm font-bold text-white">Control de Avance y Curva S Diaria por Hito y PO</h2>
+          <h2 class="text-sm font-bold text-white">Control de Avance y Curva Diaria por Hito y PO</h2>
           <p class="text-xs text-zinc-400">Hito 1: Oct (31d) · Hito 2: Nov (30d) · Hito 3: Dic (31d) · Hito 4: Ene (31d) · Hito 5: Feb (28d)</p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
@@ -212,7 +212,7 @@
         <div class="lg:col-span-2 bg-zinc-900 p-6 rounded-xl border border-zinc-800">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-              <h2 class="text-base font-semibold text-white">Curva S — <span id="scurve-title-context">Hito Seleccionado</span></h2>
+              <h2 class="text-base font-semibold text-white">Curva — <span id="scurve-title-context">Hito Seleccionado</span></h2>
               <p id="scurve-granularity-note" class="text-xs text-zinc-400">Evolución diaria del mes contractual (curva real trazada hasta la fecha actual)</p>
             </div>
             <span id="scurve-today-badge" class="text-[11px] font-mono px-2.5 py-1 rounded bg-zinc-950 border border-zinc-800 text-zinc-300">
@@ -226,7 +226,7 @@
 
         <div class="bg-zinc-900 p-6 rounded-xl border border-zinc-800">
           <h2 class="text-base font-semibold text-white mb-1">Avance Consolidado por Hito</h2>
-          <p class="text-xs text-zinc-400 mb-4">Haz clic en un hito para ver su Curva S diaria</p>
+          <p class="text-xs text-zinc-400 mb-4">Haz clic en un hito para ver su Curva diaria</p>
           <div id="milestones-summary-list" class="space-y-3.5 max-h-80 overflow-y-auto pr-1"></div>
         </div>
       </div>
