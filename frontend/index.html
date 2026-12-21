@@ -427,6 +427,13 @@
       return clean;
     }
 
+    function isValidForComplianceCurve(d) {
+      // Solo cuentan: RC (Rev C-Z), APC (Rev 0+), EL (Eliminado) y CANCEL (Cancelado)
+      // Se excluyen RI (Rev A), RD (Rev B) y SIN EMITIR
+      const allowedGroups = new Set(["RC", "APC", "EL", "CANCEL"]);
+      return allowedGroups.has(d.rev_group);
+    }
+
     document.addEventListener("DOMContentLoaded", async () => {
       buildTableHeaders();
       await Promise.all([loadDashboard(), fetchAllDocuments(), loadRFIs()]);
@@ -935,6 +942,8 @@
           } else {
             let sumPct = 0;
             scopedDocs.forEach(d => {
+              if (!isValidForComplianceCurve(d)) return;
+
               if (d.rev_group === "CANCEL") {
                 if (!d.planned_date || d.planned_date <= isoDate) sumPct += 100;
                 return;
@@ -951,7 +960,7 @@
           labels,
           planned,
           actual,
-          granularityText: `Desglose diario completo (${daysInMonth} días de ${MILESTONE_CALENDAR[milestoneKey].label}) · Curva real cortada al ${todayStr}`
+          granularityText: `Desglose diario (${daysInMonth} días de ${MILESTONE_CALENDAR[milestoneKey].label}) · Solo RC (C–Z), APC (0+), EL y CANCEL · Corte al ${todayStr}`
         };
       }
 
@@ -977,6 +986,8 @@
         } else {
           let sumPct = 0;
           scopedDocs.forEach(doc => {
+            if (!isValidForComplianceCurve(doc)) return;
+
             if (doc.rev_group === "CANCEL") {
               if (!doc.planned_date || doc.planned_date <= isoDate) sumPct += 100;
               return;
@@ -995,7 +1006,7 @@
         labels,
         planned,
         actual,
-        granularityText: `Vista consolidada semanal (Oct 2026 – Feb 2027) · Curva real cortada al ${todayStr}`
+        granularityText: `Vista semanal (Oct 2026 – Feb 2027) · Solo RC (C–Z), APC (0+), EL y CANCEL · Corte al ${todayStr}`
       };
     }
 
@@ -1075,9 +1086,9 @@
       const cancelledDocs = scopedDocs.filter(d => d.rev_group === "CANCEL").length;
       const pendingDocs = scopedDocs.filter(d => d.rev_group === "SIN EMITIR").length;
       const issuedDocs = totalDocs - pendingDocs - cancelledDocs;
-      const completed100 = scopedDocs.filter(d => Number(d.progress_pct || 0) >= 100).length;
+      const completed100 = scopedDocs.filter(d => isValidForComplianceCurve(d) && Number(d.progress_pct || 0) >= 100).length;
       const avgPct = totalDocs
-        ? (scopedDocs.reduce((acc, d) => acc + Number(d.progress_pct || 0), 0) / totalDocs).toFixed(2)
+        ? (scopedDocs.reduce((acc, d) => acc + (isValidForComplianceCurve(d) ? Number(d.progress_pct || 0) : 0), 0) / totalDocs).toFixed(2)
         : "0.00";
 
       const posInSelection = [...new Set(scopedDocs.map(d => d.po_number).filter(Boolean))];
@@ -1096,7 +1107,7 @@
       summaryListEl.innerHTML = milestonesList.map(m => {
         const hAreaDocs = areaDocs.filter(d => d.milestone_key === m.milestone_key);
         const t = hAreaDocs.length;
-        const pct = t ? (hAreaDocs.reduce((a, d) => a + Number(d.progress_pct || 0), 0) / t).toFixed(2) : "0.00";
+        const pct = t ? (hAreaDocs.reduce((a, d) => a + (isValidForComplianceCurve(d) ? Number(d.progress_pct || 0) : 0), 0) / t).toFixed(2) : "0.00";
         const isCurrent = m.milestone_key === selectedMilestoneKey;
         return `
           <div onclick="selectDashboardMilestone('${m.milestone_key}')" class="cursor-pointer p-3 rounded-lg border transition ${isCurrent ? 'bg-zinc-800 border-zinc-500' : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'}">
