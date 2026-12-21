@@ -1,0 +1,16 @@
+name: Auto Deploy RaptorDevServer
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - name: Actualizar codigo y reiniciar FastAPI
+        run: |
+          cd /home/raptordevserver/dvs-control-backend
+          git pull origin main
+          sudo systemctl restart dvs-control
