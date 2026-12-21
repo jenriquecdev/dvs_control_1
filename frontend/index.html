@@ -166,20 +166,28 @@
     <section id="view-dashboard" class="hidden space-y-6">
       <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 class="text-sm font-bold text-white">Control de Avance y Curva S Diaria por Hito Contractual (Suma todas las OC del Hito)</h2>
+          <h2 class="text-sm font-bold text-white">Control de Avance y Curva S Diaria por Hito y PO</h2>
           <p class="text-xs text-zinc-400">Hito 1: Oct (31d) · Hito 2: Nov (30d) · Hito 3: Dic (31d) · Hito 4: Ene (31d) · Hito 5: Feb (28d)</p>
         </div>
-        <div id="milestone-selector-buttons" class="flex flex-wrap items-center gap-1.5"></div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div id="milestone-selector-buttons" class="flex flex-wrap items-center gap-1.5"></div>
+          <div class="flex items-center gap-1.5 pl-2 border-l border-zinc-800">
+            <label for="scurve-po-filter" class="text-[11px] font-semibold uppercase text-zinc-400">OC / PO:</label>
+            <select id="scurve-po-filter" onchange="selectDashboardPO(this.value)" class="px-3 py-1.5 rounded-lg text-xs bg-zinc-950 text-white border border-zinc-700 focus:outline-none focus:border-emerald-500 font-mono">
+              <option value="ALL">Todas las POs</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
-          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Avance Real del Hito</p>
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Avance Real del Filtro</p>
           <p id="kpi-main-pct" class="text-3xl font-bold text-emerald-400 mt-2">0.00%</p>
           <p id="kpi-pos-subtitle" class="text-xs text-zinc-400 mt-1 truncate">OCs incluidas: -</p>
         </div>
         <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
-          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Entregables del Hito</p>
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Entregables</p>
           <p id="kpi-total" class="text-3xl font-bold text-white mt-2">0</p>
           <p id="kpi-completed-count" class="text-xs text-zinc-400 mt-1">0 al 100%</p>
         </div>
@@ -307,6 +315,7 @@
 
     let activeModule = "HOME";
     let selectedMilestoneKey = "HITO 3";
+    let selectedPoFilter = "ALL";
 
     const MONTH_NAMES_ES = [
       "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -527,7 +536,6 @@
       const activeSet = colExcelFilters[key];
       const optsContainer = document.getElementById(`fopts-${key}`);
 
-      // Si NO es columna de fecha, usa el filtro normal de lista
       if (!colObj || !colObj.isDate) {
         const filteredVals = vals.filter(v => v.toLowerCase().includes(q));
         optsContainer.innerHTML = filteredVals.map(val => {
@@ -548,9 +556,8 @@
         return;
       }
 
-      // --- MODO ÁRBOL JERÁRQUICO TIPO EXCEL (Año -> Mes -> Día) ---
-      const tree = {};       // { "2026": { "12": ["2026-12-01", ...] } }
-      const specialVals = []; // "Sin fecha", "Sin emitir", etc.
+      const tree = {};
+      const specialVals = [];
 
       vals.forEach(v => {
         if (isIsoDate(v)) {
@@ -654,7 +661,6 @@
         html += `</div></div>`;
       });
 
-      // Valores especiales: "Sin fecha", "Sin emitir", etc.
       specialVals.forEach(val => {
         if (q && !val.toLowerCase().includes(q)) return;
         const isChecked = activeSet === null || activeSet.has(val);
@@ -669,7 +675,6 @@
 
       optsContainer.innerHTML = html || `<div class="text-center text-zinc-500 py-3 text-xs">Sin coincidencias</div>`;
 
-      // Marcar estado indeterminado [-] en Años y Meses
       optsContainer.querySelectorAll("input[data-dt-days]").forEach(chk => {
         const list = chk.dataset.dtDays.split(",").filter(Boolean);
         const cnt = activeSet === null ? list.length : list.filter(d => activeSet.has(d)).length;
@@ -1006,6 +1011,12 @@
 
     function selectDashboardMilestone(hKey) {
       selectedMilestoneKey = hKey;
+      selectedPoFilter = "ALL";
+      if (dashboardCache) renderDashboard(dashboardCache);
+    }
+
+    function selectDashboardPO(poVal) {
+      selectedPoFilter = poVal;
       if (dashboardCache) renderDashboard(dashboardCache);
     }
 
@@ -1036,9 +1047,28 @@
         ? allDocumentsCache
         : allDocumentsCache.filter(d => matchesModuleScope(d, activeModule));
 
-      const scopedDocs = selectedMilestoneKey === "ALL"
+      const hitoDocs = selectedMilestoneKey === "ALL"
         ? areaDocs
         : areaDocs.filter(d => d.milestone_key === selectedMilestoneKey);
+
+      const availablePOs = [...new Set(hitoDocs.map(d => d.po_number).filter(Boolean))].sort();
+      if (selectedPoFilter !== "ALL" && !availablePOs.includes(selectedPoFilter)) {
+        selectedPoFilter = "ALL";
+      }
+
+      const poSelectEl = document.getElementById("scurve-po-filter");
+      if (poSelectEl) {
+        poSelectEl.innerHTML =
+          `<option value="ALL">Todas las POs (${availablePOs.length})</option>` +
+          availablePOs.map(po => {
+            const countPo = hitoDocs.filter(d => d.po_number === po).length;
+            return `<option value="${po}" ${po === selectedPoFilter ? "selected" : ""}>${po} (${countPo} docs)</option>`;
+          }).join("");
+      }
+
+      const scopedDocs = selectedPoFilter === "ALL"
+        ? hitoDocs
+        : hitoDocs.filter(d => d.po_number === selectedPoFilter);
 
       const totalDocs = scopedDocs.length;
       const eliminatedDocs = scopedDocs.filter(d => d.rev_group === "EL").length;
@@ -1084,8 +1114,9 @@
 
       const msObj = milestonesList.find(m => m.milestone_key === selectedMilestoneKey);
       const hitoLabel = selectedMilestoneKey === "ALL" ? "Todos los Hitos" : (msObj ? msObj.milestone_name : selectedMilestoneKey);
+      const poLabel = selectedPoFilter === "ALL" ? "Todas las POs" : `PO ${selectedPoFilter}`;
       const areaLabel = isGlobalArea ? "Proyecto Completo" : (MODULE_TITLES[activeModule] || activeModule);
-      document.getElementById("scurve-title-context").textContent = `${hitoLabel} · ${areaLabel}`;
+      document.getElementById("scurve-title-context").textContent = `${hitoLabel} · ${poLabel} · ${areaLabel}`;
 
       const series = buildSCurveSeries(scopedDocs, selectedMilestoneKey);
       document.getElementById("scurve-granularity-note").textContent = series.granularityText;
