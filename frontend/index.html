@@ -944,8 +944,8 @@
             scopedDocs.forEach(d => {
               if (!isValidForComplianceCurve(d)) return;
 
-              if (d.rev_group === "CANCEL") {
-                if (!d.planned_date || d.planned_date <= isoDate) sumPct += 100;
+              if (d.rev_group === "CANCEL" || d.rev_group === "EL") {
+                sumPct += 100;
                 return;
               }
               if (d.is_issued && d.current_rev_date && d.current_rev_date <= isoDate) {
@@ -988,8 +988,8 @@
           scopedDocs.forEach(doc => {
             if (!isValidForComplianceCurve(doc)) return;
 
-            if (doc.rev_group === "CANCEL") {
-              if (!doc.planned_date || doc.planned_date <= isoDate) sumPct += 100;
+            if (doc.rev_group === "CANCEL" || doc.rev_group === "EL") {
+              sumPct += 100;
               return;
             }
             if (doc.is_issued && doc.current_rev_date && doc.current_rev_date <= isoDate) {
