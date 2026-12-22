@@ -47,7 +47,7 @@
     <nav id="workspace-nav" class="hidden w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6 text-sm overflow-x-auto bg-zinc-950 border-t border-zinc-800">
       <div class="flex gap-6">
         <button onclick="switchTab('documents')" id="tab-documents" class="py-3 tab-active whitespace-nowrap">1. Matriz de Documentos</button>
-        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 tab-inactive whitespace-nowrap">2. Curva por Hito & Resumen</button>
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 tab-inactive whitespace-nowrap">2. Curva S por Hito & Resumen</button>
         <button onclick="switchTab('rfis')" id="tab-rfis" class="py-3 tab-inactive whitespace-nowrap">3. Control de RFIs</button>
       </div>
       <span id="active-area-badge" class="hidden sm:inline-block text-xs font-bold uppercase px-3 py-1 rounded-md bg-zinc-800 text-white border border-zinc-700 tracking-wide">
@@ -166,16 +166,28 @@
     <section id="view-dashboard" class="hidden space-y-6">
       <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 class="text-sm font-bold text-white">Control de Avance y Curva Diaria por Hito y PO</h2>
+          <h2 class="text-sm font-bold text-white">Control de Avance y Curva S Diaria por Hito y PO</h2>
           <p class="text-xs text-zinc-400">Hito 1: Oct (31d) · Hito 2: Nov (30d) · Hito 3: Dic (31d) · Hito 4: Ene (31d) · Hito 5: Feb (28d)</p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
           <div id="milestone-selector-buttons" class="flex flex-wrap items-center gap-1.5"></div>
-          <div class="flex items-center gap-1.5 pl-2 border-l border-zinc-800">
-            <label for="scurve-po-filter" class="text-[11px] font-semibold uppercase text-zinc-400">OC / PO:</label>
-            <select id="scurve-po-filter" onchange="selectDashboardPO(this.value)" class="px-3 py-1.5 rounded-lg text-xs bg-zinc-950 text-white border border-zinc-700 focus:outline-none focus:border-emerald-500 font-mono">
-              <option value="ALL">Todas las POs</option>
-            </select>
+
+          <!-- Selector Multi-PO con Checkboxes -->
+          <div class="relative pl-2 border-l border-zinc-800" id="scurve-po-dropdown-wrapper">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-semibold uppercase text-zinc-400">OC / PO:</span>
+              <button type="button" id="scurve-po-btn" onclick="toggleDashboardPoDropdown(event)" class="px-3 py-1.5 rounded-lg text-xs bg-zinc-950 text-white border border-zinc-700 hover:border-emerald-500 focus:outline-none font-mono flex items-center gap-2 transition">
+                <span id="scurve-po-btn-label">Todas las POs</span>
+                <span class="text-[10px] text-zinc-400">▼</span>
+              </button>
+            </div>
+            <div id="scurve-po-menu" onclick="event.stopPropagation()" class="hidden absolute right-0 mt-2 w-72 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl z-40 p-2.5 space-y-1.5 text-xs">
+              <label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-zinc-800 cursor-pointer border-b border-zinc-800 font-semibold text-zinc-100">
+                <input type="checkbox" id="scurve-po-all" checked onchange="toggleAllDashboardPOs(this.checked)" class="rounded bg-zinc-950 border-zinc-700 text-emerald-500" />
+                <span id="scurve-po-all-label">Todas las POs</span>
+              </label>
+              <div id="scurve-po-options" class="max-h-56 overflow-y-auto space-y-0.5"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -212,7 +224,7 @@
         <div class="lg:col-span-2 bg-zinc-900 p-6 rounded-xl border border-zinc-800">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-              <h2 class="text-base font-semibold text-white">Curva — <span id="scurve-title-context">Hito Seleccionado</span></h2>
+              <h2 class="text-base font-semibold text-white">Curva S — <span id="scurve-title-context">Hito Seleccionado</span></h2>
               <p id="scurve-granularity-note" class="text-xs text-zinc-400">Evolución diaria del mes contractual (curva real trazada hasta la fecha actual)</p>
             </div>
             <span id="scurve-today-badge" class="text-[11px] font-mono px-2.5 py-1 rounded bg-zinc-950 border border-zinc-800 text-zinc-300">
@@ -226,7 +238,7 @@
 
         <div class="bg-zinc-900 p-6 rounded-xl border border-zinc-800">
           <h2 class="text-base font-semibold text-white mb-1">Avance Consolidado por Hito</h2>
-          <p class="text-xs text-zinc-400 mb-4">Haz clic en un hito para ver su Curva diaria</p>
+          <p class="text-xs text-zinc-400 mb-4">Haz clic en un hito para ver su Curva S diaria</p>
           <div id="milestones-summary-list" class="space-y-3.5 max-h-80 overflow-y-auto pr-1"></div>
         </div>
       </div>
@@ -315,7 +327,7 @@
 
     let activeModule = "HOME";
     let selectedMilestoneKey = "HITO 3";
-    let selectedPoFilter = "ALL";
+    let selectedPoSet = null; // null = Todas las POs; Set = selección múltiple
 
     const MONTH_NAMES_ES = [
       "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -449,12 +461,18 @@
         if (!e.target.closest(".excel-col-filter")) {
           closeAllExcelDropdowns();
         }
+        if (!e.target.closest("#scurve-po-dropdown-wrapper")) {
+          const poMenu = document.getElementById("scurve-po-menu");
+          if (poMenu) poMenu.classList.add("hidden");
+        }
       });
 
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           closeDrawer();
           closeAllExcelDropdowns();
+          const poMenu = document.getElementById("scurve-po-menu");
+          if (poMenu) poMenu.classList.add("hidden");
         }
       });
     });
@@ -1022,12 +1040,33 @@
 
     function selectDashboardMilestone(hKey) {
       selectedMilestoneKey = hKey;
-      selectedPoFilter = "ALL";
+      selectedPoSet = null; // Al cambiar de hito/mes, vuelve a mostrar todas las POs
       if (dashboardCache) renderDashboard(dashboardCache);
     }
 
-    function selectDashboardPO(poVal) {
-      selectedPoFilter = poVal;
+    function toggleDashboardPoDropdown(event) {
+      event.stopPropagation();
+      const menu = document.getElementById("scurve-po-menu");
+      if (menu) menu.classList.toggle("hidden");
+    }
+
+    function toggleAllDashboardPOs(checked) {
+      selectedPoSet = checked ? null : new Set();
+      if (dashboardCache) renderDashboard(dashboardCache);
+    }
+
+    function toggleSingleDashboardPO(poVal, checked, availablePOs) {
+      if (selectedPoSet === null) {
+        selectedPoSet = new Set(availablePOs);
+      }
+      if (checked) {
+        selectedPoSet.add(poVal);
+      } else {
+        selectedPoSet.delete(poVal);
+      }
+      if (selectedPoSet.size === availablePOs.length) {
+        selectedPoSet = null;
+      }
       if (dashboardCache) renderDashboard(dashboardCache);
     }
 
@@ -1063,23 +1102,55 @@
         : areaDocs.filter(d => d.milestone_key === selectedMilestoneKey);
 
       const availablePOs = [...new Set(hitoDocs.map(d => d.po_number).filter(Boolean))].sort();
-      if (selectedPoFilter !== "ALL" && !availablePOs.includes(selectedPoFilter)) {
-        selectedPoFilter = "ALL";
+
+      if (selectedPoSet !== null) {
+        selectedPoSet = new Set([...selectedPoSet].filter(po => availablePOs.includes(po)));
+        if (selectedPoSet.size === availablePOs.length && availablePOs.length > 0) {
+          selectedPoSet = null;
+        }
       }
 
-      const poSelectEl = document.getElementById("scurve-po-filter");
-      if (poSelectEl) {
-        poSelectEl.innerHTML =
-          `<option value="ALL">Todas las POs (${availablePOs.length})</option>` +
-          availablePOs.map(po => {
-            const countPo = hitoDocs.filter(d => d.po_number === po).length;
-            return `<option value="${po}" ${po === selectedPoFilter ? "selected" : ""}>${po} (${countPo} docs)</option>`;
-          }).join("");
+      const allPoChk = document.getElementById("scurve-po-all");
+      const allPoLbl = document.getElementById("scurve-po-all-label");
+      const poOptsEl = document.getElementById("scurve-po-options");
+      const poBtnLbl = document.getElementById("scurve-po-btn-label");
+
+      if (allPoChk && poOptsEl && poBtnLbl) {
+        const isAll = selectedPoSet === null;
+        const selectedCount = isAll ? availablePOs.length : selectedPoSet.size;
+
+        allPoChk.checked = isAll && availablePOs.length > 0;
+        allPoChk.indeterminate = !isAll && selectedCount > 0 && selectedCount < availablePOs.length;
+        if (allPoLbl) allPoLbl.textContent = `Todas las POs (${availablePOs.length})`;
+
+        const availableJson = JSON.stringify(availablePOs).replace(/"/g, "&quot;");
+        poOptsEl.innerHTML = availablePOs.map(po => {
+          const countPo = hitoDocs.filter(d => d.po_number === po).length;
+          const isChecked = isAll || selectedPoSet.has(po);
+          const safePo = po.replace(/"/g, "&quot;");
+          return `
+            <label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-zinc-800 cursor-pointer text-zinc-200 font-mono">
+              <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleSingleDashboardPO('${safePo}', this.checked, ${availableJson})" class="rounded bg-zinc-950 border-zinc-700 text-emerald-500" />
+              <span class="truncate">${po}</span>
+              <span class="ml-auto text-[10px] text-zinc-400">(${countPo} docs)</span>
+            </label>
+          `;
+        }).join("");
+
+        if (isAll) {
+          poBtnLbl.textContent = `Todas las POs (${availablePOs.length})`;
+        } else if (selectedCount === 0) {
+          poBtnLbl.textContent = "Ninguna PO";
+        } else if (selectedCount === 1) {
+          poBtnLbl.textContent = `${[...selectedPoSet][0]}`;
+        } else {
+          poBtnLbl.textContent = `${selectedCount} POs seleccionadas`;
+        }
       }
 
-      const scopedDocs = selectedPoFilter === "ALL"
+      const scopedDocs = selectedPoSet === null
         ? hitoDocs
-        : hitoDocs.filter(d => d.po_number === selectedPoFilter);
+        : hitoDocs.filter(d => selectedPoSet.has(d.po_number));
 
       const totalDocs = scopedDocs.length;
       const eliminatedDocs = scopedDocs.filter(d => d.rev_group === "EL").length;
@@ -1125,7 +1196,13 @@
 
       const msObj = milestonesList.find(m => m.milestone_key === selectedMilestoneKey);
       const hitoLabel = selectedMilestoneKey === "ALL" ? "Todos los Hitos" : (msObj ? msObj.milestone_name : selectedMilestoneKey);
-      const poLabel = selectedPoFilter === "ALL" ? "Todas las POs" : `PO ${selectedPoFilter}`;
+      const poLabel = selectedPoSet === null
+        ? "Todas las POs"
+        : selectedPoSet.size === 0
+          ? "Ninguna PO"
+          : selectedPoSet.size === 1
+            ? `${[...selectedPoSet][0]}`
+            : `${selectedPoSet.size} POs (${[...selectedPoSet].map(p => p.slice(-3)).join(", ")})`;
       const areaLabel = isGlobalArea ? "Proyecto Completo" : (MODULE_TITLES[activeModule] || activeModule);
       document.getElementById("scurve-title-context").textContent = `${hitoLabel} · ${poLabel} · ${areaLabel}`;
 
