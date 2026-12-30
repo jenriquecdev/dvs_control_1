@@ -231,6 +231,18 @@
         </div>
       </div>
 
+      <!-- Desglose por Revisión (A, B, C, D... Z, 0+, EL, CANCEL, SIN EMITIR) -->
+      <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-200">Desglose por Revisión Actual</h3>
+            <p class="text-[11px] text-zinc-400">Cantidad de documentos según su última revisión registrada en el filtro activo</p>
+          </div>
+          <span id="rev-breakdown-total" class="text-[11px] font-mono text-zinc-400">Total: 0 docs</span>
+        </div>
+        <div id="rev-breakdown-container" class="flex flex-wrap gap-2"></div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 bg-zinc-900 p-6 rounded-xl border border-zinc-800">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -1187,6 +1199,70 @@
       document.getElementById("kpi-pending").textContent = pendingDocs.toLocaleString();
       document.getElementById("kpi-el").textContent = eliminatedDocs.toLocaleString();
       document.getElementById("kpi-cancel").textContent = cancelledDocs.toLocaleString();
+
+      // Desglose por revisión exacta (A, B, C..Z, 0..N, EL, CANCEL, SIN EMITIR)
+      const revCounts = {};
+      scopedDocs.forEach(d => {
+        let key;
+        if (d.rev_group === "SIN EMITIR") key = "SIN EMITIR";
+        else if (d.rev_group === "CANCEL") key = "CANCEL";
+        else if (d.rev_group === "EL") key = "EL";
+        else {
+          const r = String(d.current_rev || "").trim().toUpperCase();
+          key = r && r !== "PENDIENTE" ? `Rev ${r}` : "SIN EMITIR";
+        }
+        revCounts[key] = (revCounts[key] || 0) + 1;
+      });
+
+      const revSortWeight = (label) => {
+        if (label === "Rev A") return [1, 0];
+        if (label === "Rev B") return [2, 0];
+        if (/^Rev [C-Z]$/.test(label)) return [3, label.charCodeAt(4)];
+        if (/^Rev \d+$/.test(label)) return [4, parseInt(label.slice(4), 10)];
+        if (label === "EL") return [5, 0];
+        if (label === "CANCEL") return [6, 0];
+        if (label === "SIN EMITIR") return [7, 0];
+        return [8, label.charCodeAt(0)];
+      };
+
+      const revBadgeStyle = (label) => {
+        if (label === "Rev A") return "bg-zinc-800 border-zinc-600 text-zinc-200";
+        if (label === "Rev B") return "bg-indigo-950/70 border-indigo-800 text-indigo-200";
+        if (/^Rev [C-Z]$/.test(label)) return "bg-emerald-950/70 border-emerald-800 text-emerald-200";
+        if (/^Rev \d+$/.test(label)) return "bg-sky-950/70 border-sky-800 text-sky-200";
+        if (label === "EL") return "bg-amber-950/70 border-amber-800 text-amber-200";
+        if (label === "CANCEL") return "bg-rose-950/70 border-rose-800 text-rose-200";
+        return "bg-zinc-950 border-zinc-800 text-zinc-400";
+      };
+
+      const sortedRevs = Object.keys(revCounts).sort((a, b) => {
+        const wa = revSortWeight(a);
+        const wb = revSortWeight(b);
+        return wa[0] !== wb[0] ? wa[0] - wb[0] : wa[1] - wb[1];
+      });
+
+      const revContainer = document.getElementById("rev-breakdown-container");
+      const revTotalEl = document.getElementById("rev-breakdown-total");
+      if (revTotalEl) revTotalEl.textContent = `Total: ${totalDocs.toLocaleString()} docs`;
+      if (revContainer) {
+        if (!sortedRevs.length) {
+          revContainer.innerHTML = `<span class="text-xs text-zinc-500">Sin documentos en este filtro.</span>`;
+        } else {
+          revContainer.innerHTML = sortedRevs.map(label => {
+            const cnt = revCounts[label];
+            const pct = totalDocs ? ((cnt / totalDocs) * 100).toFixed(1) : "0.0";
+            return `
+              <div class="px-3 py-2 rounded-lg border ${revBadgeStyle(label)} flex items-center gap-2.5 min-w-[110px]">
+                <span class="font-mono text-xs font-bold">${label}</span>
+                <span class="ml-auto text-right leading-tight">
+                  <strong class="block text-sm font-mono">${cnt}</strong>
+                  <span class="block text-[10px] opacity-75">${pct}%</span>
+                </span>
+              </div>
+            `;
+          }).join("");
+        }
+      }
 
       const summaryListEl = document.getElementById("milestones-summary-list");
       summaryListEl.innerHTML = milestonesList.map(m => {
