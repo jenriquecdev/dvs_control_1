@@ -56,7 +56,7 @@
     </nav>
   </header>
 
-  <!-- PANTALLA DE INICIO (GRID 2x4 DARK UX) -->
+  <!-- PANTALLA DE INICIO (GRID 3x3 DARK UX) -->
   <section id="view-home" class="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
     <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
       <div>
@@ -68,15 +68,20 @@
       </span>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
       <button type="button" onclick="enterModule('CIVIL')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
         <span class="text-2xl sm:text-3xl font-bold tracking-wider">CIVIL</span>
         <span id="count-CIVIL" class="text-xs font-mono text-zinc-400 group-hover:text-zinc-200 mt-2">0 documentos</span>
       </button>
 
-      <button type="button" onclick="enterModule('ELECTRICA_IC')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
-        <span class="text-2xl sm:text-3xl font-bold tracking-wider leading-tight">ELÉCTRICA / I&amp;C</span>
-        <span id="count-ELECTRICA_IC" class="text-xs font-mono text-zinc-400 group-hover:text-zinc-200 mt-2">0 documentos</span>
+      <button type="button" onclick="enterModule('ELECTRICA')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
+        <span class="text-2xl sm:text-3xl font-bold tracking-wider">ELÉCTRICA</span>
+        <span id="count-ELECTRICA" class="text-xs font-mono text-zinc-400 group-hover:text-zinc-200 mt-2">0 documentos</span>
+      </button>
+
+      <button type="button" onclick="enterModule('IC')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
+        <span class="text-2xl sm:text-3xl font-bold tracking-wider">I&amp;C</span>
+        <span id="count-IC" class="text-xs font-mono text-zinc-400 group-hover:text-zinc-200 mt-2">0 documentos</span>
       </button>
 
       <button type="button" onclick="enterModule('MECANICA')" class="group bg-zinc-900 hover:bg-zinc-800 active:scale-[0.99] text-white rounded-xl h-36 sm:h-40 px-6 flex flex-col items-center justify-center text-center shadow-lg transition cursor-pointer border border-zinc-800 hover:border-zinc-600">
@@ -350,7 +355,8 @@
 
     const MODULE_TITLES = {
       CIVIL: "ÁREA: CIVIL",
-      ELECTRICA_IC: "ÁREA: ELÉCTRICA / I&C",
+      ELECTRICA: "ÁREA: ELÉCTRICA",
+      IC: "ÁREA: I&C",
       MECANICA: "ÁREA: MECÁNICA",
       PROCESOS: "ÁREA: PROCESOS",
       TUBERIA: "ÁREA: TUBERÍA",
@@ -428,9 +434,8 @@
       }
       const a = normalizeText(doc.area);
       if (moduleKey === "CIVIL") return a.includes("CIVIL") || a.includes("ESTRUCTUR");
-      if (moduleKey === "ELECTRICA_IC") {
-        return a.includes("ELECTRIC") || a === "I&C" || a.includes("INSTRUMENT");
-      }
+      if (moduleKey === "ELECTRICA") return a.includes("ELECTRIC");
+      if (moduleKey === "IC") return a === "I&C" || a.includes("INSTRUMENT");
       if (moduleKey === "MECANICA") return a.includes("MECANIC");
       if (moduleKey === "PROCESOS") return a.includes("PROCESO");
       if (moduleKey === "TUBERIA") return a.includes("TUBERIA") || a.includes("PIPING");
@@ -806,7 +811,8 @@
     function updateHomeCounters() {
       const counts = {
         CIVIL: allDocumentsCache.filter(d => matchesModuleScope(d, "CIVIL")).length,
-        ELECTRICA_IC: allDocumentsCache.filter(d => matchesModuleScope(d, "ELECTRICA_IC")).length,
+        ELECTRICA: allDocumentsCache.filter(d => matchesModuleScope(d, "ELECTRICA")).length,
+        IC: allDocumentsCache.filter(d => matchesModuleScope(d, "IC")).length,
         MECANICA: allDocumentsCache.filter(d => matchesModuleScope(d, "MECANICA")).length,
         PROCESOS: allDocumentsCache.filter(d => matchesModuleScope(d, "PROCESOS")).length,
         TUBERIA: allDocumentsCache.filter(d => matchesModuleScope(d, "TUBERIA")).length,
@@ -816,7 +822,8 @@
       };
 
       document.getElementById("count-CIVIL").textContent = `${counts.CIVIL} documentos`;
-      document.getElementById("count-ELECTRICA_IC").textContent = `${counts.ELECTRICA_IC} documentos`;
+      document.getElementById("count-ELECTRICA").textContent = `${counts.ELECTRICA} documentos`;
+      document.getElementById("count-IC").textContent = `${counts.IC} documentos`;
       document.getElementById("count-MECANICA").textContent = `${counts.MECANICA} documentos`;
       document.getElementById("count-PROCESOS").textContent = `${counts.PROCESOS} documentos`;
       document.getElementById("count-TUBERIA").textContent = `${counts.TUBERIA} documentos`;
