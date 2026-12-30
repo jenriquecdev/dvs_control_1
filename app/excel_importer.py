@@ -53,13 +53,13 @@ def classify_revision_and_progress(
 ) -> tuple[str, str, float, bool]:
     """
     Clasifica cada fila del Listado Maestro en (rev_clean, group_code, progress_pct, is_cancelled_db):
-      - REV A -> RI (60%)
-      - REV B -> RD (70%)
-      - REV C..Z -> RC (100%)
-      - REV 0..N -> APC (100%)
-      - Emitido para eliminar -> EL (100%)
-      - Cancelado sin emitir -> CANCEL (100%)
-      - Sin emitir -> SIN EMITIR (0%)
+    - REV A -> RI (60%)
+    - REV B -> RD (70%)
+    - REV C..Z -> RC (100%)
+    - REV 0..N -> APC (100%)
+    - Emitido para eliminar -> EL (100%)
+    - Cancelado sin emitir -> CANCEL (100%)
+    - Sin emitir -> SIN EMITIR (0%)
     """
     rev_u = _norm(rev_raw)
     notes_u = _norm(notes or "")
@@ -160,16 +160,18 @@ def _detect_columns(headers: list[str]) -> dict[str, int]:
             col_map["issue_date"] = idx
         elif "TRANSMITTAL" in hn or hn in ("TR", "TRANSMITAL"):
             col_map.setdefault("transmittal", idx)
-        elif "SCCP" in hn:
-            col_map.setdefault("sccp", idx)
+        elif idx == 18 or "SCCP" in hn:
+            col_map["sccp"] = idx
         elif "NOTA" in hn or "COMENTARIO" in hn or "OBSERVACION" in hn or "ESTADO" in hn or "STATUS" in hn:
             col_map.setdefault("notes", idx)
 
-    # Forzar Columna L (índice 11) como Revisión y Columna M (índice 12) como Fecha de Emisión
+    # Forzar Columna L (índice 11) = Revisión, M (índice 12) = Fecha de Emisión y S (índice 18) = COMENTARIOS SCCP
     if len(headers) > 11:
         col_map["rev"] = 11
     if len(headers) > 12:
         col_map["issue_date"] = 12
+    if len(headers) > 18:
+        col_map["sccp"] = 18
 
     return col_map
 
@@ -191,6 +193,10 @@ def import_master_excel(file_path: str, project_id: int, db: Session) -> dict:
 
     if header_row_idx is None:
         raise ValueError("No se encontraron las columnas obligatorias 'Código' y 'Descripción' en las primeras 15 filas del Excel.")
+
+    # Respaldo directo: si la hoja tiene al menos 19 columnas, asegurar lectura de la columna S (índice 18)
+    if ws.max_column >= 19:
+        col_map["sccp"] = 18
 
     parsed_rows = []
     excel_codes_set = set()
@@ -245,11 +251,14 @@ def import_master_excel(file_path: str, project_id: int, db: Session) -> dict:
             if tr_val not in (None, "") and str(tr_val).strip() not in ("-", "---", "N/A", "Sin emitir")
             else None
         )
-        sccp_clean = (
-            str(sccp_val).strip()
-            if sccp_val not in (None, "") and _norm(str(sccp_val)) not in ("NO", "-", "---", "N/A")
-            else None
-        )
+
+        # Lectura textual completa de la columna S (COMENTARIOS SCCP), preservando saltos de línea
+        sccp_clean = None
+        if sccp_val not in (None, ""):
+            sccp_text = str(sccp_val).replace("\r\n", "\n").strip()
+            if sccp_text and _norm(sccp_text) not in ("NO", "-", "---", "N/A", "NAN", "NONE"):
+                sccp_clean = sccp_text
+
         notes_clean = (
             str(notes_val).strip()
             if notes_val not in (None, "") and str(notes_val).strip() not in ("-", "—", "---")
@@ -289,6 +298,7 @@ def import_master_excel(file_path: str, project_id: int, db: Session) -> dict:
     nuevos = 0
     actualizados = 0
     renombrados = 0
+    con_comentarios_sccp = 0
     matched_doc_ids = set()
 
     for row in parsed_rows:
@@ -336,6 +346,9 @@ def import_master_excel(file_path: str, project_id: int, db: Session) -> dict:
         doc.current_epc_pct = pct
         doc.current_pm_pct = pct
 
+        if row["sccp_clean"]:
+            con_comentarios_sccp += 1
+
         db.flush()
         matched_doc_ids.add(doc.id)
 
@@ -367,4 +380,5 @@ def import_master_excel(file_path: str, project_id: int, db: Session) -> dict:
         "documentos_actualizados": actualizados,
         "codigos_renombrados": renombrados,
         "codigos_antiguos_eliminados": eliminados,
+        "con_comentarios_sccp": con_comentarios_sccp,
     }
